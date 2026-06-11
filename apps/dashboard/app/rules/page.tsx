@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import Reveal from '@/components/Reveal'
 import Toast from '@/components/Toast'
+import GlassSelect from '@/components/GlassSelect'
 
 interface ChainInfo { chainId: number; name: string; testnet: boolean; family: string; nativeSymbol: string; explorerTx: string | null }
 
@@ -205,26 +206,36 @@ export default function RulesPage() {
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <div>
             <label className="label">Type</label>
-            <select className="input" value={form.type} onChange={(e) => set('type', e.target.value)}>
-              <option value="limit_order">Limit order (when price hits target)</option>
-              <option value="scheduled">Scheduled (repeating)</option>
-              <option value="instant">Instant (run once, now)</option>
-            </select>
+            <GlassSelect
+              value={form.type}
+              onChange={(v) => set('type', v)}
+              options={[
+                { value: 'limit_order', label: 'Limit order (when price hits target)' },
+                { value: 'scheduled', label: 'Scheduled (repeating)' },
+                { value: 'instant', label: 'Instant (run once, now)' },
+              ]}
+            />
           </div>
           <div>
             <label className="label">Action</label>
-            <select className="input" value={form.action} onChange={(e) => set('action', e.target.value)} disabled={isSui}>
-              {!isSui && <option value="swap">Swap</option>}
-              {!isSui && <option value="bridge">Bridge</option>}
-              <option value="send">Send</option>
-            </select>
+            <GlassSelect
+              value={form.action}
+              onChange={(v) => set('action', v)}
+              disabled={isSui}
+              options={[
+                ...(!isSui ? [{ value: 'swap', label: 'Swap' }, { value: 'bridge', label: 'Bridge' }] : []),
+                { value: 'send', label: 'Send' },
+              ]}
+            />
             {isSui && <p className="mt-1 text-xs text-white/40">Sui supports send only</p>}
           </div>
           <div>
             <label className="label">Network</label>
-            <select className="input" value={form.chainId} onChange={(e) => set('chainId', Number(e.target.value))}>
-              {chains.map((c) => <option key={c.chainId} value={c.chainId}>{chainLabel(c)}</option>)}
-            </select>
+            <GlassSelect
+              value={String(form.chainId)}
+              onChange={(v) => set('chainId', Number(v))}
+              options={chains.map((c) => ({ value: String(c.chainId), label: chainLabel(c) }))}
+            />
           </div>
           <div>
             <label className="label">Amount ({form.action === 'send' ? nativeSymbol : form.tokenIn})</label>
@@ -235,16 +246,22 @@ export default function RulesPage() {
             <>
               <div>
                 <label className="label">Token in</label>
-                <select className="input" value={form.tokenIn} onChange={(e) => set('tokenIn', e.target.value)}>
-                  {chainTokens.map((t) => <option key={t}>{t}</option>)}
-                </select>
+                <GlassSelect
+                  value={form.tokenIn}
+                  onChange={(v) => set('tokenIn', v)}
+                  options={chainTokens.map((t) => ({ value: t, label: t }))}
+                />
               </div>
               <div>
                 <label className="label">Token out {form.action === 'bridge' ? '(on destination)' : ''}</label>
-                <select className="input" value={form.tokenOut} onChange={(e) => set('tokenOut', e.target.value)}>
-                  {outTokens.map((t) => <option key={t} value={t}>{t}</option>)}
-                  <option value="__custom">Custom contract address…</option>
-                </select>
+                <GlassSelect
+                  value={form.tokenOut}
+                  onChange={(v) => set('tokenOut', v)}
+                  options={[
+                    ...outTokens.map((t) => ({ value: t, label: t })),
+                    { value: '__custom', label: 'Custom contract address…' },
+                  ]}
+                />
               </div>
               {form.tokenOut === '__custom' && (
                 <div className="col-span-2">
@@ -258,11 +275,13 @@ export default function RulesPage() {
           {form.action === 'bridge' && (
             <div>
               <label className="label">To network</label>
-              <select className="input" value={form.toChainId} onChange={(e) => set('toChainId', Number(e.target.value))}>
-                {chains.filter((c) => c.chainId !== form.chainId && c.testnet === selectedChain?.testnet && c.family === 'evm').map((c) => (
-                  <option key={c.chainId} value={c.chainId}>{chainLabel(c)}</option>
-                ))}
-              </select>
+              <GlassSelect
+                value={String(form.toChainId)}
+                onChange={(v) => set('toChainId', Number(v))}
+                options={chains
+                  .filter((c) => c.chainId !== form.chainId && c.testnet === selectedChain?.testnet && c.family === 'evm')
+                  .map((c) => ({ value: String(c.chainId), label: chainLabel(c) }))}
+              />
             </div>
           )}
           {form.action === 'send' && (
@@ -276,16 +295,22 @@ export default function RulesPage() {
             <>
               <div>
                 <label className="label">Watch price of</label>
-                <select className="input" value={form.priceTokenId} onChange={(e) => set('priceTokenId', e.target.value)}>
-                  {watchOptions.map((o) => <option key={o.id} value={o.id}>{o.symbol}</option>)}
-                </select>
+                <GlassSelect
+                  value={form.priceTokenId}
+                  onChange={(v) => set('priceTokenId', v)}
+                  options={watchOptions.map((o) => ({ value: o.id, label: o.symbol }))}
+                />
               </div>
               <div>
                 <label className="label">Direction</label>
-                <select className="input" value={form.direction} onChange={(e) => set('direction', e.target.value)}>
-                  <option value="above">crosses above</option>
-                  <option value="below">crosses below</option>
-                </select>
+                <GlassSelect
+                  value={form.direction}
+                  onChange={(v) => set('direction', v)}
+                  options={[
+                    { value: 'above', label: 'crosses above' },
+                    { value: 'below', label: 'crosses below' },
+                  ]}
+                />
               </div>
               <div>
                 <label className="label">Target price (USD)</label>
@@ -298,14 +323,18 @@ export default function RulesPage() {
             <>
               <div>
                 <label className="label">Repeat</label>
-                <select className="input" value={sched.freq} onChange={(e) => setS('freq', e.target.value)}>
-                  <option value="minutes">Every X minutes</option>
-                  <option value="hours">Every X hours</option>
-                  <option value="daily">Daily at a time</option>
-                  <option value="weekly">Weekly on a day</option>
-                  <option value="monthly">Monthly on a date</option>
-                  <option value="custom">Custom (cron)</option>
-                </select>
+                <GlassSelect
+                  value={sched.freq}
+                  onChange={(v) => setS('freq', v)}
+                  options={[
+                    { value: 'minutes', label: 'Every X minutes' },
+                    { value: 'hours', label: 'Every X hours' },
+                    { value: 'daily', label: 'Daily at a time' },
+                    { value: 'weekly', label: 'Weekly on a day' },
+                    { value: 'monthly', label: 'Monthly on a date' },
+                    { value: 'custom', label: 'Custom (cron)' },
+                  ]}
+                />
               </div>
               {sched.freq === 'minutes' && (
                 <div>
@@ -328,9 +357,11 @@ export default function RulesPage() {
               {sched.freq === 'weekly' && (
                 <div>
                   <label className="label">On day</label>
-                  <select className="input" value={sched.weekday} onChange={(e) => setS('weekday', e.target.value)}>
-                    {WEEKDAYS.map((w) => <option key={w.v} value={w.v}>{w.label}</option>)}
-                  </select>
+                  <GlassSelect
+                    value={sched.weekday}
+                    onChange={(v) => setS('weekday', v)}
+                    options={WEEKDAYS.map((w) => ({ value: w.v, label: w.label }))}
+                  />
                 </div>
               )}
               {sched.freq === 'monthly' && (

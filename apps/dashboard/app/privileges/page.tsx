@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react'
 import { useWaaP } from '@/waap.context'
 import Reveal from '@/components/Reveal'
+import GlassSelect from '@/components/GlassSelect'
 
 interface ChainInfo { chainId: number; name: string; testnet: boolean; family: string }
 
 export default function PrivilegesPage() {
-  const { isConnected, requestPermissionToken } = useWaaP()
+  const { isConnected, login, requestPermissionToken } = useWaaP()
   const [chains, setChains] = useState<ChainInfo[]>([])
   const [privileges, setPrivileges] = useState<any[]>([])
   const [form, setForm] = useState({
@@ -83,13 +84,14 @@ export default function PrivilegesPage() {
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <div>
             <label className="label">Chain</label>
-            <select className="input" value={form.chainId} onChange={(e) => setForm((f) => ({ ...f, chainId: Number(e.target.value) }))}>
-              {chains.filter((c) => c.family === 'evm').map((c) => (
-                <option key={c.chainId} value={c.chainId}>
-                  {c.testnet ? `🧪 ${c.name} — TESTNET` : `🔴 ${c.name} — MAINNET (real funds)`}
-                </option>
-              ))}
-            </select>
+            <GlassSelect
+              value={String(form.chainId)}
+              onChange={(v) => setForm((f) => ({ ...f, chainId: Number(v) }))}
+              options={chains.filter((c) => c.family === 'evm').map((c) => ({
+                value: String(c.chainId),
+                label: c.testnet ? `🧪 ${c.name} — TESTNET` : `🔴 ${c.name} — MAINNET (real funds)`,
+              }))}
+            />
           </div>
           <div>
             <label className="label">Max total (USD)</label>
@@ -105,9 +107,14 @@ export default function PrivilegesPage() {
           </div>
         </div>
         {msg && <p className="mt-3 text-sm text-purple-200/70">{msg}</p>}
-        <button className="btn mt-4" onClick={mint} disabled={busy || !isConnected}>
-          {!isConnected ? 'Login first' : busy ? 'Waiting for approval…' : 'Request Privilege (WaaP modal)'}
+        <button className="btn mt-4" onClick={isConnected ? mint : login} disabled={busy}>
+          {!isConnected ? 'Connect WaaP wallet to mint' : busy ? 'Waiting for approval…' : 'Request Privilege (WaaP modal)'}
         </button>
+        {!isConnected && (
+          <p className="mt-2 text-xs text-white/40">
+            Minting needs a one-time wallet approval in your browser — everything else on the dashboard works without it.
+          </p>
+        )}
       </Reveal>
 
       <Reveal delay={0.15} className="card">

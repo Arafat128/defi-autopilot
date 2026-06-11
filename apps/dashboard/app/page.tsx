@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useWaaP } from '@/waap.context'
 import Reveal from '@/components/Reveal'
 import CountUp from '@/components/CountUp'
+import GlassSelect from '@/components/GlassSelect'
 
 interface ChainInfo { chainId: number; name: string; testnet: boolean; family: string; nativeSymbol: string; explorerTx: string | null }
 
@@ -167,7 +168,7 @@ export default function Overview() {
       {!isConnected && (
         <Reveal>
           <p className="glass-pill px-5 py-2.5 text-center text-xs uppercase tracking-widest text-white/50">
-            viewing only — log in with WaaP (top right) to mint <span className="text-purple-200/70">privileges</span>
+            browser wallet not connected — only needed on the <a href="/privileges" className="text-purple-200/70 link-glow underline decoration-dotted">privileges</a> page
           </p>
         </Reveal>
       )}
@@ -279,9 +280,12 @@ export default function Overview() {
       <Reveal delay={0.3} className="card">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-serif-display text-xl tracking-tight text-white">Portfolio</h2>
-          <select className="input max-w-xs" value={pieChain ?? ''} onChange={(e) => setPieChain(Number(e.target.value))}>
-            {chains.map((c) => <option key={c.chainId} value={c.chainId}>{chainTag(c)}</option>)}
-          </select>
+          <GlassSelect
+            className="w-64"
+            value={String(pieChain ?? '')}
+            onChange={(v) => setPieChain(Number(v))}
+            options={chains.map((c) => ({ value: String(c.chainId), label: chainTag(c) }))}
+          />
         </div>
         {pieData.length === 0 ? (
           <p className="text-sm text-white/40">

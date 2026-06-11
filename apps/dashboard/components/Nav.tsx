@@ -14,8 +14,8 @@ const links = [
 
 export default function Nav() {
   const pathname = usePathname()
-  const { address, isConnected, login, logout, isInitialized } = useWaaP()
-  const [agent, setAgent] = useState<{ alive: boolean; dryRun: boolean; chains: number } | null>(null)
+  const { address, isConnected, logout } = useWaaP()
+  const [agent, setAgent] = useState<{ alive: boolean; dryRun: boolean; chains: number; evm: string | null } | null>(null)
 
   useEffect(() => {
     const load = async () => {
@@ -25,7 +25,7 @@ export default function Nav() {
           fetch('/api/config').then((r) => r.json()),
         ])
         const alive = !!s.lastTickAt && Date.now() - new Date(s.lastTickAt).getTime() < 120_000
-        setAgent({ alive, dryRun: s.dryRun, chains: c.chains?.length ?? 0 })
+        setAgent({ alive, dryRun: s.dryRun, chains: c.chains?.length ?? 0, evm: s.addresses?.evm ?? null })
       } catch {}
     }
     load()
@@ -69,21 +69,30 @@ export default function Nav() {
             {agent.alive ? (agent.dryRun ? 'RUNNING · DRY' : 'RUNNING') : 'IDLE'}
           </span>
         )}
-        {isConnected ? (
-          <>
-            <span
-              className="hidden font-mono text-xs text-white/50 sm:inline"
-              title="This is YOUR browser wallet (dashboard login & Privilege approvals). The agent's wallet is on the Overview page."
-            >
-              <span className="mr-1.5 rounded-full bg-white/10 px-1.5 py-0.5 font-sans text-[10px] uppercase tracking-widest text-white/40">you</span>
-              {address?.slice(0, 6)}…{address?.slice(-4)}
-            </span>
-            <button className="btn-secondary" onClick={logout}>Logout</button>
-          </>
+        {agent?.evm ? (
+          <span
+            className="glass-pill px-3 py-1 font-mono text-xs text-white/70"
+            title={`Agent wallet (waap-cli session): ${agent.evm}`}
+          >
+            <span className="mr-1.5 font-sans text-[10px] uppercase tracking-widest text-purple-200/70">agent</span>
+            {agent.evm.slice(0, 6)}…{agent.evm.slice(-4)}
+          </span>
         ) : (
-          <button className="btn" onClick={login} disabled={!isInitialized}>
-            {isInitialized ? 'Login with WaaP' : 'Loading…'}
-          </button>
+          <span className="glass-pill px-3 py-1 text-xs text-white/40" title="Start the worker to sync the agent wallet">
+            agent not synced
+          </span>
+        )}
+        {isConnected && (
+          <span
+            className="hidden font-mono text-xs text-white/50 lg:inline"
+            title="Your browser wallet (used for Privilege approvals)"
+          >
+            <span className="mr-1 rounded-full bg-white/10 px-1.5 py-0.5 font-sans text-[10px] uppercase tracking-widest text-white/40">you</span>
+            {address?.slice(0, 6)}…{address?.slice(-4)}
+            <button className="ml-2 text-white/40 underline decoration-dotted hover:text-white/70" onClick={logout}>
+              logout
+            </button>
+          </span>
         )}
       </div>
     </nav>
