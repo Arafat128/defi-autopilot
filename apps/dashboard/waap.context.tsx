@@ -15,7 +15,8 @@ interface WaaPContextValue {
   address: string | null
   isConnected: boolean
   isInitialized: boolean
-  login: () => Promise<void>
+  initError: string | null
+  login: () => Promise<string | null>
   logout: () => Promise<void>
   requestPermissionToken: (params: PermissionTokenParams) => Promise<any>
 }
@@ -24,7 +25,8 @@ const WaaPContext = createContext<WaaPContextValue>({
   address: null,
   isConnected: false,
   isInitialized: false,
-  login: async () => {},
+  initError: null,
+  login: async () => null,
   logout: async () => {},
   requestPermissionToken: async () => null,
 })
@@ -38,13 +40,20 @@ declare global {
 export function WaaPProvider({ children }: { children: React.ReactNode }) {
   const [address, setAddress] = useState<string | null>(null)
   const [isInitialized, setIsInitialized] = useState(false)
+  const [initError, setInitError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      const { initWaaP } = await import('@human.tech/waap-sdk')
-      const { waapConfig } = await import('./waap.config')
-      if (!window.waap) initWaaP(waapConfig as any)
+      try {
+        const { initWaaP } = await import('@human.tech/waap-sdk')
+        const { waapConfig } = await import('./waap.config')
+        if (!window.waap) initWaaP(waapConfig as any)
+      } catch (e: any) {
+        console.error('[waap] SDK init failed:', e)
+        if (!cancelled) setInitError(String(e?.message ?? e))
+        return
+      }
       if (cancelled) return
       setIsInitialized(true)
       // auto-reconnect: eth_requestAccounts before login() reuses the last method
@@ -77,18 +86,27 @@ export function WaaPProvider({ children }: { children: React.ReactNode }) {
     return () => { cancelled = true }
   }, [])
 
-  const login = useCallback(async () => {
-    if (!window.waap) return
-    try {
-      let accounts: string[] = await window.waap.request({ method: 'eth_requestAccounts' })
-      if (!accounts || accounts.length === 0) {
-        await window.waap.login()
-        accounts = await window.waap.request({ method: 'eth_requestAccounts' })
-      }
-      setAddress(accounts?.[0] ?? null)
-    } catch (e) {
-      console.error('WaaP login failed:', e)
+  const login = useCallback(async (): Promise<string | null> => {
+    if (!window.waap) {
+      throw new Error('WaaP SDK is not loaded yet — wait a moment and try again (check the browser console for init errors)')
     }
+    // 1) silent auto-reconnect if a previous session exists
+    try {
+      const accounts: string[] = await window.waap.request({ method: 'eth_requestAccounts' })
+      if (accounts?.length > 0) {
+        setAddress(accounts[0])
+        return accounts[0]
+      }
+    } catch (e) {
+      console.warn('[waap] auto-reconnect failed, opening login modal:', e)
+    }
+    // 2) explicit login modal
+    await window.waap.login()
+    const accounts: string[] = await window.waap.request({ method: 'eth_requestAccounts' })
+    const addr = accounts?.[0] ?? null
+    setAddress(addr)
+    if (!addr) throw new Error('Login finished but no account was returned')
+    return addr
   }, [])
 
   const logout = useCallback(async () => {
@@ -103,7 +121,7 @@ export function WaaPProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   return (
-    <WaaPContext.Provider value={{ address, isConnected: !!address, isInitialized, login, logout, requestPermissionToken }}>
+    <WaaPContext.Provider value={{ address, isConnected: !!address, isInitialized, initError, login, logout, requestPermissionToken }}>
       {children}
     </WaaPContext.Provider>
   )

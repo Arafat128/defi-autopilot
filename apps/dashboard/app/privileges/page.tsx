@@ -8,7 +8,7 @@ import GlassSelect from '@/components/GlassSelect'
 interface ChainInfo { chainId: number; name: string; testnet: boolean; family: string }
 
 export default function PrivilegesPage() {
-  const { isConnected, login, requestPermissionToken } = useWaaP()
+  const { isConnected, isInitialized, initError, login, requestPermissionToken } = useWaaP()
   const [chains, setChains] = useState<ChainInfo[]>([])
   const [privileges, setPrivileges] = useState<any[]>([])
   const [form, setForm] = useState({
@@ -66,6 +66,19 @@ export default function PrivilegesPage() {
     }
   }
 
+  const connect = async () => {
+    setBusy(true)
+    setMsg('Opening WaaP login…')
+    try {
+      const addr = await login()
+      setMsg(addr ? `Wallet connected: ${addr.slice(0, 6)}…${addr.slice(-4)} ✓` : 'No account returned')
+    } catch (e: any) {
+      setMsg(`Connect failed: ${e?.message ?? e}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const revoke = async (id: string) => {
     await fetch(`/api/privileges/${id}`, { method: 'DELETE' })
     load()
@@ -107,10 +120,17 @@ export default function PrivilegesPage() {
           </div>
         </div>
         {msg && <p className="mt-3 text-sm text-purple-200/70">{msg}</p>}
-        <button className="btn mt-4" onClick={isConnected ? mint : login} disabled={busy}>
-          {!isConnected ? 'Connect WaaP wallet to mint' : busy ? 'Waiting for approval…' : 'Request Privilege (WaaP modal)'}
+        <button className="btn mt-4" onClick={isConnected ? mint : connect} disabled={busy || (!isConnected && !isInitialized)}>
+          {!isInitialized && !isConnected
+            ? initError ? 'Wallet SDK failed to load' : 'Loading wallet SDK…'
+            : !isConnected
+              ? busy ? 'Opening WaaP…' : 'Connect WaaP wallet to mint'
+              : busy ? 'Waiting for approval…' : 'Request Privilege (WaaP modal)'}
         </button>
-        {!isConnected && (
+        {initError && (
+          <p className="mt-2 text-xs text-rose-300/80">SDK init error: {initError} — try a hard refresh (Ctrl+Shift+R).</p>
+        )}
+        {!isConnected && !initError && (
           <p className="mt-2 text-xs text-white/40">
             Minting needs a one-time wallet approval in your browser — everything else on the dashboard works without it.
           </p>
