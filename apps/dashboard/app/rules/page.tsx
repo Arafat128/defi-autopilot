@@ -26,7 +26,15 @@ function buildCron(s: Sched): string {
   const [h, m] = (s.time || '09:00').split(':').map((x) => String(parseInt(x, 10)))
   switch (s.freq) {
     case 'minutes': return `*/${parseInt(s.everyMin, 10) || 30} * * * *`
-    case 'hours': return `0 */${parseInt(s.everyHr, 10) || 6} * * *`
+    case 'hours': {
+      // anchor to NOW: "every 6 hours" means 6h from creation, not at
+      // clock-hours divisible by 6 (which is what cron's */6 would do)
+      const step = Math.min(Math.max(parseInt(s.everyHr, 10) || 6, 1), 23)
+      const start = new Date()
+      const hours: number[] = []
+      for (let hr = start.getHours(); !hours.includes(hr); hr = (hr + step) % 24) hours.push(hr)
+      return `${start.getMinutes()} ${hours.sort((a, b) => a - b).join(',')} * * *`
+    }
     case 'daily': return `${m} ${h} * * *`
     case 'weekly': return `${m} ${h} * * ${s.weekday}`
     case 'monthly': return `${m} ${h} ${parseInt(s.dom, 10) || 1} * *`
@@ -40,7 +48,12 @@ function describeCron(cron: string): string {
   const [min, hour, dom, , dow] = parts
   const t = (h: string, mn: string) => `${h.padStart(2, '0')}:${mn.padStart(2, '0')}`
   if (min.startsWith('*/') && hour === '*') return `every ${min.slice(2)} minutes`
-  if (hour.startsWith('*/') ) return `every ${hour.slice(2)} hours`
+  if (hour.startsWith('*/')) return `every ${hour.slice(2)} hours (at clock hours: 00, ${hour.slice(2)}, …)`
+  if (hour.includes(',')) {
+    const hrs = hour.split(',').map(Number).sort((a, b) => a - b)
+    const gap = hrs.length > 1 ? hrs[1] - hrs[0] : 24
+    return `every ${gap} hours (at ${hrs.map((hh) => t(String(hh), min)).join(', ')})`
+  }
   if (dom === '*' && dow === '*') return `every day at ${t(hour, min)}`
   if (dow !== '*') return `every ${WEEKDAYS.find((w) => w.v === dow)?.label ?? `weekday ${dow}`} at ${t(hour, min)}`
   if (dom !== '*') return `on day ${dom} of every month at ${t(hour, min)}`
