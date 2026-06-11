@@ -1,6 +1,9 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { ArrowRight } from 'lucide-react'
+import Reveal from '@/components/Reveal'
+import Toast from '@/components/Toast'
 
 interface ChainInfo { chainId: number; name: string; testnet: boolean; family: string; nativeSymbol: string; explorerTx: string | null }
 
@@ -73,6 +76,8 @@ export default function RulesPage() {
   const [sched, setSched] = useState<Sched>(defaultSched)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [toast, setToast] = useState('')
+  const [glow, setGlow] = useState(false)
 
   const load = () => fetch('/api/rules').then((r) => r.json()).then(setRules).catch(() => {})
   useEffect(() => {
@@ -171,6 +176,10 @@ export default function RulesPage() {
     setForm(emptyForm)
     setSched(defaultSched)
     load()
+    setToast(form.type === 'instant' ? 'Queued — the agent picks it up within 30s' : 'Schedule created')
+    setGlow(true)
+    setTimeout(() => setToast(''), 3500)
+    setTimeout(() => setGlow(false), 3500)
   }
 
   const patch = async (id: string, status: string) => {
@@ -189,8 +198,10 @@ export default function RulesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="card">
-        <h2 className="mb-4 text-sm font-semibold">Create rule</h2>
+      <Reveal className="card">
+        <h2 className="mb-4 font-serif-display text-2xl tracking-tight text-white">
+          Create <span className="italic text-white/50">rule</span>
+        </h2>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <div>
             <label className="label">Type</label>
@@ -207,7 +218,7 @@ export default function RulesPage() {
               {!isSui && <option value="bridge">Bridge</option>}
               <option value="send">Send</option>
             </select>
-            {isSui && <p className="mt-1 text-xs text-zinc-500">Sui supports send only</p>}
+            {isSui && <p className="mt-1 text-xs text-white/40">Sui supports send only</p>}
           </div>
           <div>
             <label className="label">Network</label>
@@ -239,7 +250,7 @@ export default function RulesPage() {
                 <div className="col-span-2">
                   <label className="label">Token contract address {form.action === 'bridge' ? `(on ${chains.find((c) => c.chainId === outChainId)?.name ?? 'destination'})` : ''}</label>
                   <input className="input font-mono" placeholder="0x…" value={form.tokenOutCustom} onChange={(e) => set('tokenOutCustom', e.target.value.trim())} />
-                  <p className="mt-1 text-xs text-amber-400">⚠ Double-check the address — anyone can deploy a token with any name. Routing goes through LI.FI.</p>
+                  <p className="mt-1 text-xs text-purple-200/70">⚠ Double-check the address — anyone can deploy a token with any name. Routing goes through LI.FI.</p>
                 </div>
               )}
             </>
@@ -335,33 +346,40 @@ export default function RulesPage() {
                 </div>
               )}
               <div className="col-span-2 md:col-span-4">
-                <p className="text-xs text-emerald-400">⏰ Runs {describeCron(cron)} <span className="text-zinc-500">(cron: {cron}, your PC&apos;s local time)</span></p>
+                <p className="text-xs text-purple-200/80 link-glow">⏰ Runs {describeCron(cron)} <span className="text-white/40">(cron: {cron}, your PC&apos;s local time)</span></p>
               </div>
             </>
           )}
         </div>
 
         {isMainnet && (
-          <p className="mt-3 rounded-lg border border-red-900 bg-red-950 px-3 py-2 text-sm text-red-300">
+          <p className="mt-3 rounded-lg border border-rose-300/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-300/80">
             ⚠ MAINNET selected — this will use REAL funds when DRY RUN is off.
           </p>
         )}
-        {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
-        <button className="btn mt-4" onClick={submit} disabled={busy}>
-          {busy ? 'Saving…' : form.type === 'instant' ? 'Queue now' : 'Create rule'}
-        </button>
-      </div>
+        {error && <p className="mt-3 text-sm text-rose-300/80">{error}</p>}
+        <div className="mt-5 flex items-center gap-3">
+          <button className="btn-circle" onClick={submit} disabled={busy} aria-label="Submit rule">
+            <ArrowRight size={18} />
+          </button>
+          <span className="text-xs uppercase tracking-widest text-white/50">
+            {busy ? 'Saving…' : form.type === 'instant' ? 'Queue now' : 'Create rule'}
+          </span>
+        </div>
+      </Reveal>
 
-      <div className="card">
-        <h2 className="mb-3 text-sm font-semibold">Rules</h2>
-        {rules.length === 0 && <p className="text-sm text-zinc-500">No rules yet.</p>}
+      <Reveal delay={0.15} className={`card ${glow ? 'glow-pulse' : ''}`}>
+        <h2 className="mb-3 font-serif-display text-2xl tracking-tight text-white">
+          Active <span className="italic text-white/50">schedules</span>
+        </h2>
+        {rules.length === 0 && <p className="text-sm text-white/40">No rules yet.</p>}
         <div className="space-y-2">
           {rules.map((r) => (
-            <div key={r.id} className="flex items-center justify-between gap-3 border-b border-zinc-800 pb-2 text-sm">
+            <div key={r.id} className="flex items-center justify-between gap-3 border-b border-white/10 pb-2 text-sm">
               <div className="min-w-0 flex-1">
-                <span className="badge mr-2 bg-zinc-800 text-zinc-300">{r.type.replace('_', ' ')}</span>
-                <span className={`badge mr-2 ${r.status === 'active' ? 'bg-emerald-900 text-emerald-300' : r.status === 'error' ? 'bg-red-900 text-red-300' : 'bg-zinc-800 text-zinc-400'}`}>{r.status}</span>
-                <span className={`badge mr-2 ${chains.find((c) => c.chainId === r.chainId)?.testnet === false ? 'bg-red-900 text-red-300' : 'bg-sky-900 text-sky-300'}`}>{chainName(r.chainId)}</span>
+                <span className="badge mr-2 bg-white/10 text-white/70">{r.type.replace('_', ' ')}</span>
+                <span className={`badge mr-2 ${r.status === 'active' ? 'bg-emerald-400/10 text-emerald-300/80' : r.status === 'error' ? 'bg-rose-400/10 text-rose-300/80' : 'bg-white/10 text-white/60'}`}>{r.status}</span>
+                <span className={`badge mr-2 ${chains.find((c) => c.chainId === r.chainId)?.testnet === false ? 'bg-rose-400/10 text-rose-300/80' : 'bg-purple-400/10 text-purple-200/70'}`}>{chainName(r.chainId)}</span>
                 {r.action} {r.amount} {r.action === 'send' ? (r.tokenIn ?? chains.find((c) => c.chainId === r.chainId)?.nativeSymbol ?? 'ETH') : r.tokenIn}
                 {r.action !== 'send' && r.tokenOut ? ` → ${r.tokenOut}` : ''}
                 {r.action === 'bridge' && r.toChainId ? ` → ${chainName(r.toChainId)}` : ''}
@@ -369,12 +387,12 @@ export default function RulesPage() {
                 {r.type === 'limit_order' && ` when ${r.priceTokenId} ${r.direction} $${r.targetPrice}`}
                 {r.type === 'scheduled' && r.cron && ` — ${describeCron(r.cron)}`}
                 {r.lastError && (
-                  <p className="mt-1 break-all text-xs text-red-400" title={r.lastError}>
+                  <p className="mt-1 break-all text-xs text-rose-300/80" title={r.lastError}>
                     {r.lastError.length > 220 ? r.lastError.slice(0, 220) + ' …' : r.lastError}
                   </p>
                 )}
                 {r.failCount > 0 && r.status === 'active' && (
-                  <p className="mt-0.5 text-xs text-amber-400">⚠ {r.failCount} consecutive failure{r.failCount > 1 ? 's' : ''} — auto-pauses at 5</p>
+                  <p className="mt-0.5 text-xs text-purple-200/70">⚠ {r.failCount} consecutive failure{r.failCount > 1 ? 's' : ''} — auto-pauses at 5</p>
                 )}
               </div>
               <div className="flex shrink-0 gap-2">
@@ -385,7 +403,8 @@ export default function RulesPage() {
             </div>
           ))}
         </div>
-      </div>
+      </Reveal>
+      <Toast message={toast} />
     </div>
   )
 }

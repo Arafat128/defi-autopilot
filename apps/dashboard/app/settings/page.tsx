@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Reveal from '@/components/Reveal'
 
 export default function SettingsPage() {
   const [data, setData] = useState<any>(null)
@@ -31,43 +32,49 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="card">
-        <h2 className="mb-3 text-sm font-semibold">WaaP policy (synced by worker)</h2>
+      <Reveal className="card">
+        <h2 className="mb-3 font-serif-display text-2xl tracking-tight text-white">
+          WaaP <span className="italic text-white/50">policy</span> <span className="text-sm text-white/40">(synced by worker)</span>
+        </h2>
         {data?.policy ? (
-          <pre className="overflow-auto rounded bg-zinc-950 p-3 text-xs text-zinc-300">{JSON.stringify(data.policy, null, 2)}</pre>
+          <pre className="overflow-auto rounded bg-white/5 p-3 text-xs text-white/70">{JSON.stringify(data.policy, null, 2)}</pre>
         ) : (
-          <p className="text-sm text-zinc-500">Not synced yet — start the worker (`npm run worker`).</p>
+          <p className="text-sm text-white/40">Not synced yet — start the worker (`npm run worker`).</p>
         )}
-        <h2 className="mb-3 mt-4 text-sm font-semibold">2FA status</h2>
+        <h2 className="mb-3 mt-4 font-serif-display text-xl tracking-tight text-white">2FA status</h2>
         {data?.tfa ? (
-          <pre className="overflow-auto rounded bg-zinc-950 p-3 text-xs text-zinc-300">{JSON.stringify(data.tfa, null, 2)}</pre>
+          <pre className="overflow-auto rounded bg-white/5 p-3 text-xs text-white/70">{JSON.stringify(data.tfa, null, 2)}</pre>
         ) : (
-          <p className="text-sm text-zinc-500">Not synced yet.</p>
+          <p className="text-sm text-white/40">Not synced yet.</p>
         )}
-      </div>
+      </Reveal>
 
-      <div className="card">
-        <h2 className="mb-3 text-sm font-semibold">Daily spend limit</h2>
+      <Reveal delay={0.15} className="card">
+        <h2 className="mb-3 font-serif-display text-2xl tracking-tight text-white">
+          Daily <span className="italic text-white/50">spend limit</span>
+        </h2>
         <div className="flex max-w-sm gap-3">
           <input className="input" type="number" min={0} max={10000} placeholder="USD (0–10000)" value={limit} onChange={(e) => setLimit(e.target.value)} />
           <button className="btn shrink-0" onClick={submitLimit}>Queue change</button>
         </div>
         {data?.pendingDailyLimit && (
-          <p className="mt-2 text-xs text-amber-300">Pending: ${data.pendingDailyLimit} (worker will apply on next sync)</p>
+          <p className="mt-2 text-xs text-purple-200/70">Pending: ${data.pendingDailyLimit} (worker will apply on next sync)</p>
         )}
-        {msg && <p className="mt-2 text-sm text-zinc-400">{msg}</p>}
-      </div>
+        {msg && <p className="mt-2 text-sm text-white/60">{msg}</p>}
+      </Reveal>
 
-      <div className="card">
-        <h2 className="mb-2 text-sm font-semibold">Dry run</h2>
+      <Reveal delay={0.3} className="card">
+        <h2 className="mb-2 font-serif-display text-2xl tracking-tight text-white">
+          Dry <span className="italic text-white/50">run</span>
+        </h2>
         <p className="text-sm">
-          Currently: <span className={`badge ${data?.dryRun ? 'bg-sky-900 text-sky-300' : 'bg-amber-900 text-amber-300'}`}>{data?.dryRun ? 'DRY RUN' : 'LIVE'}</span>
+          Currently: <span className={`badge ${data?.dryRun ? 'bg-purple-400/10 text-purple-200/70' : 'bg-purple-400/10 text-purple-200/70'}`}>{data?.dryRun ? 'DRY RUN' : 'LIVE'}</span>
         </p>
-        <p className="mt-2 text-xs text-zinc-500">
-          Dry run is controlled by <code className="text-zinc-300">DRY_RUN</code> in the root <code className="text-zinc-300">.env</code> (deliberately not toggleable
-          from the browser). Set <code className="text-zinc-300">DRY_RUN=false</code> and restart the worker to go live.
+        <p className="mt-2 text-xs text-white/40">
+          Dry run is controlled by <code className="text-white/70">DRY_RUN</code> in the root <code className="text-white/70">.env</code> (deliberately not toggleable
+          from the browser). Set <code className="text-white/70">DRY_RUN=false</code> and restart the worker to go live.
         </p>
-      </div>
+      </Reveal>
     </div>
   )
 }

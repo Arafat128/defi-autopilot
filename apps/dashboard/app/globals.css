@@ -3,27 +3,141 @@
 @tailwind utilities;
 
 body {
-  @apply bg-zinc-950 text-zinc-100 antialiased;
+  @apply bg-black text-white antialiased;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
-.card {
-  @apply rounded-xl border border-zinc-800 bg-zinc-900 p-5;
+.font-serif-display {
+  font-family: var(--font-serif), Georgia, serif;
 }
+
+/* ---------- Ken Burns background drift ---------- */
+@keyframes kenburns {
+  from { transform: scale(1); }
+  to { transform: scale(1.05); }
+}
+.animate-kenburns {
+  animation: kenburns 30s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* ---------- liquid glass system ----------
+   near-transparent luminosity glass, frosted blur, inset top highlight,
+   and a masked gradient border ring that catches light at top/bottom edges */
+.liquid-glass,
+.card,
+.btn-secondary,
+.btn-danger,
+.input,
+.glass-pill,
+.glass-toast {
+  position: relative;
+  background: rgba(255, 255, 255, 0.02);
+  background-blend-mode: luminosity;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.12);
+}
+
+.liquid-glass::before,
+.card::before,
+.btn-secondary::before,
+.btn-danger::before,
+.input::before,
+.glass-pill::before,
+.glass-toast::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.4px;
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.45),
+    rgba(255, 255, 255, 0.06) 30%,
+    rgba(255, 255, 255, 0.06) 70%,
+    rgba(255, 255, 255, 0.45)
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ---------- component shapes ---------- */
+.card {
+  @apply rounded-3xl p-6;
+}
+.glass-pill {
+  @apply rounded-full;
+}
+
+/* primary action: solid white pill, black text */
 .btn {
-  @apply rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed;
+  @apply inline-flex items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-medium text-black transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50;
+}
+/* primary action: solid white circle for icon submits */
+.btn-circle {
+  @apply inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-black transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50;
 }
 .btn-secondary {
-  @apply rounded-lg border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800;
+  @apply rounded-full px-4 py-1.5 text-sm font-medium text-white/70 transition hover:bg-white/5 hover:text-white;
 }
 .btn-danger {
-  @apply rounded-lg border border-red-900 px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-red-950;
+  @apply rounded-full px-3 py-1.5 text-xs font-medium text-rose-300/80 transition hover:bg-white/5;
 }
+
 .input {
-  @apply w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus:border-emerald-600 focus:outline-none;
+  @apply w-full rounded-full px-4 py-2 text-sm text-white placeholder-white/30 focus:outline-none;
 }
+textarea.input {
+  @apply rounded-3xl;
+}
+select.input {
+  @apply appearance-none;
+}
+select.input option {
+  @apply bg-zinc-900 text-white;
+}
+
 .label {
-  @apply mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-400;
+  @apply mb-1.5 block text-xs uppercase tracking-widest text-white/40;
 }
+
 .badge {
-  @apply inline-block rounded-full px-2 py-0.5 text-xs font-medium;
+  @apply inline-block rounded-full px-2.5 py-0.5 text-xs font-medium;
+}
+
+/* ---------- accents & states ---------- */
+.text-accent {
+  @apply text-purple-200/80;
+}
+.link-glow {
+  text-shadow: 0 0 18px rgba(216, 180, 254, 0.25);
+}
+
+@keyframes glowpulse {
+  0%, 100% { box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.12), 0 0 0 rgba(216, 180, 254, 0); }
+  50% { box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.12), 0 0 42px rgba(216, 180, 254, 0.28); }
+}
+.glow-pulse {
+  animation: glowpulse 1.6s ease-in-out 2;
+}
+
+.glass-toast {
+  @apply fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full px-5 py-2.5 text-sm text-white/90;
+}
+
+/* subtle scrollbars over glass */
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 9999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
 }

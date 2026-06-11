@@ -2,19 +2,21 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useWaaP } from '@/waap.context'
+import Reveal from '@/components/Reveal'
+import CountUp from '@/components/CountUp'
 
 interface ChainInfo { chainId: number; name: string; testnet: boolean; family: string; nativeSymbol: string; explorerTx: string | null }
 
 const STATUS_COLORS: Record<string, string> = {
-  executed: 'bg-emerald-900 text-emerald-300',
-  dry_run: 'bg-sky-900 text-sky-300',
-  awaiting_approval: 'bg-amber-900 text-amber-300',
-  executing: 'bg-amber-900 text-amber-300',
-  pending: 'bg-zinc-800 text-zinc-300',
-  denied: 'bg-red-900 text-red-300',
-  timeout: 'bg-red-900 text-red-300',
-  error: 'bg-red-900 text-red-300',
-  skipped: 'bg-zinc-800 text-zinc-400',
+  executed: 'bg-emerald-400/10 text-emerald-300/80',
+  dry_run: 'bg-purple-400/10 text-purple-200/70',
+  awaiting_approval: 'bg-purple-400/10 text-purple-200/70',
+  executing: 'bg-purple-400/10 text-purple-200/70',
+  pending: 'bg-white/10 text-white/70',
+  denied: 'bg-rose-400/10 text-rose-300/80',
+  timeout: 'bg-rose-400/10 text-rose-300/80',
+  error: 'bg-rose-400/10 text-rose-300/80',
+  skipped: 'bg-white/10 text-white/60',
 }
 
 const PIE_COLORS = ['#34d399', '#38bdf8', '#fbbf24', '#a78bfa', '#fb7185', '#a3e635', '#f472b6', '#22d3ee']
@@ -84,13 +86,41 @@ export default function Overview() {
   const maskAddr = (a?: string | null) => (!a ? a : privacy ? `${a.slice(0, 4)}••••••••${a.slice(-2)}` : a)
   const maskNum = (s: string) => (privacy ? '•••••' : s)
 
-  const load = () => fetch('/api/status').then((r) => r.json()).then(setStatus).catch(() => {})
+  const [rules, setRules] = useState<any[]>([])
+  const [now, setNow] = useState(Date.now())
+
+  const load = () => {
+    fetch('/api/status').then((r) => r.json()).then(setStatus).catch(() => {})
+    fetch('/api/rules').then((r) => r.json()).then((d) => Array.isArray(d) && setRules(d)).catch(() => {})
+  }
   useEffect(() => {
     fetch('/api/config').then((r) => r.json()).then((c) => setChains(c.chains)).catch(() => {})
     load()
     const t = setInterval(load, 10_000)
-    return () => clearInterval(t)
+    const tick = setInterval(() => setNow(Date.now()), 1000)
+    return () => { clearInterval(t); clearInterval(tick) }
   }, [])
+
+  // soonest upcoming scheduled rule → hero countdown
+  const nextRule = useMemo(() => {
+    const upcoming = rules
+      .filter((r) => r.status === 'active' && r.type === 'scheduled' && r.nextRunAt)
+      .sort((a, b) => new Date(a.nextRunAt).getTime() - new Date(b.nextRunAt).getTime())
+    return upcoming[0] ?? null
+  }, [rules])
+  const countdown = useMemo(() => {
+    if (!nextRule) return null
+    const ms = new Date(nextRule.nextRunAt).getTime() - now
+    if (ms <= 0) return 'any moment'
+    const d = Math.floor(ms / 86_400_000)
+    const h = Math.floor((ms % 86_400_000) / 3_600_000)
+    const m = Math.floor((ms % 3_600_000) / 60_000)
+    const s = Math.floor((ms % 60_000) / 1000)
+    if (d > 0) return `${d}d ${h}h`
+    if (h > 0) return `${h}h ${m}m`
+    if (m > 0) return `${m}m ${s}s`
+    return `${s}s`
+  }, [nextRule, now])
 
   const DISMISSABLE = ['error', 'denied', 'timeout', 'skipped', 'dry_run']
   const dismiss = async (id: string) => {
@@ -126,10 +156,14 @@ export default function Overview() {
 
   if (!isConnected) {
     return (
-      <div className="card text-center py-16">
-        <h1 className="text-2xl font-bold mb-2">DeFi Autopilot</h1>
-        <p className="text-zinc-400">Log in with WaaP (top right) to manage your agent.</p>
-      </div>
+      <Reveal>
+        <div className="card py-20 text-center">
+          <h1 className="font-serif-display text-5xl tracking-tight">
+            Recurring <span className="italic text-white/50">Agent</span>
+          </h1>
+          <p className="mt-4 text-white/50">Log in with WaaP (top right) to manage your agent.</p>
+        </div>
+      </Reveal>
     )
   }
 
@@ -137,12 +171,40 @@ export default function Overview() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <Reveal y={50}>
+        <section className="px-2 py-10 text-center md:py-14">
+          {nextRule && countdown ? (
+            <>
+              <h1 className="font-serif-display text-5xl tracking-tight md:text-6xl">
+                Next payment <span className="italic text-white/50">in</span>{' '}
+                <span className="text-purple-200/90 link-glow tabular-nums">{countdown}</span>
+              </h1>
+              <p className="mt-4 text-sm uppercase tracking-widest text-white/50">
+                {nextRule.action} {nextRule.amount} {nextRule.tokenIn ?? chainOf(nextRule.chainId)?.nativeSymbol ?? ''}
+                {nextRule.tokenOut ? ` → ${nextRule.tokenOut}` : ''}
+                {nextRule.toAddress ? ` → ${nextRule.toAddress.slice(0, 8)}…` : ''}
+                <span className="text-white/30"> · {chainOf(nextRule.chainId)?.name}</span>
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 className="font-serif-display text-5xl tracking-tight md:text-6xl">
+                Nothing <span className="italic text-white/50">scheduled</span>
+              </h1>
+              <p className="mt-4 text-sm uppercase tracking-widest text-white/50">
+                create a recurring rule and the agent takes it from there
+              </p>
+            </>
+          )}
+        </section>
+      </Reveal>
+
+      <Reveal delay={0.15} className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div className="card">
           <div className="flex items-center justify-between">
             <h2 className="label">Agent wallet (EVM)</h2>
             <button
-              className="text-base leading-none text-zinc-400 hover:text-zinc-200"
+              className="text-base leading-none text-white/60 hover:text-white/80"
               onClick={togglePrivacy}
               title={privacy ? 'Show addresses & balances' : 'Hide addresses & balances'}
             >
@@ -153,7 +215,7 @@ export default function Overview() {
             {maskAddr(status?.addresses?.evm) ?? 'worker not synced yet'}
             {status?.addresses?.evm && (
               <button
-                className="ml-2 rounded border border-zinc-700 px-1.5 py-0.5 text-xs text-zinc-300 hover:bg-zinc-800"
+                className="ml-2 rounded border border-white/15 px-1.5 py-0.5 text-xs text-white/70 hover:bg-white/10"
                 onClick={() => copy('evm', status.addresses.evm)}
                 title="Copy full address"
               >
@@ -164,10 +226,10 @@ export default function Overview() {
           {status?.addresses?.sui && (
             <>
               <h2 className="label mt-3">Sui</h2>
-              <p className="break-all font-mono text-xs text-zinc-400">
+              <p className="break-all font-mono text-xs text-white/60">
                 {maskAddr(status.addresses.sui)}
                 <button
-                  className="ml-2 rounded border border-zinc-700 px-1.5 py-0.5 text-xs text-zinc-300 hover:bg-zinc-800"
+                  className="ml-2 rounded border border-white/15 px-1.5 py-0.5 text-xs text-white/70 hover:bg-white/10"
                   onClick={() => copy('sui', status.addresses.sui)}
                   title="Copy full address"
                 >
@@ -180,10 +242,10 @@ export default function Overview() {
         <div className="card">
           <h2 className="label">Native balances</h2>
           <div className="max-h-36 overflow-y-auto pr-1">
-            {Object.entries(status?.balances ?? {}).length === 0 && <p className="text-sm text-zinc-500">—</p>}
+            {Object.entries(status?.balances ?? {}).length === 0 && <p className="text-sm text-white/40">—</p>}
             {Object.entries(status?.balances ?? {}).map(([chainId, bal]) => (
               <p key={chainId} className="text-sm">
-                <span className="text-zinc-400">{chainTag(chainOf(chainId)) || chainId}:</span>{' '}
+                <span className="text-white/60">{chainTag(chainOf(chainId)) || chainId}:</span>{' '}
                 <span className="font-mono">{maskNum(Number(bal as string).toFixed(5))} {chainOf(chainId)?.nativeSymbol ?? 'ETH'}</span>
               </p>
             ))}
@@ -192,28 +254,28 @@ export default function Overview() {
         <div className="card">
           <h2 className="label">Worker</h2>
           <p className="text-sm">
-            <span className={`badge ${workerAlive ? 'bg-emerald-900 text-emerald-300' : 'bg-red-900 text-red-300'}`}>
+            <span className={`badge ${workerAlive ? 'bg-emerald-400/10 text-emerald-300/80' : 'bg-rose-400/10 text-rose-300/80'}`}>
               {workerAlive ? 'running' : 'offline'}
             </span>{' '}
-            <span className={`badge ml-1 ${status?.dryRun ? 'bg-sky-900 text-sky-300' : 'bg-amber-900 text-amber-300'}`}>
+            <span className={`badge ml-1 ${status?.dryRun ? 'bg-purple-400/10 text-purple-200/70' : 'bg-purple-400/10 text-purple-200/70'}`}>
               {status?.dryRun ? 'DRY RUN' : 'LIVE'}
             </span>
           </p>
           {status?.lastTickAt && (
-            <p className="mt-2 text-xs text-zinc-500">last tick {new Date(status.lastTickAt).toLocaleTimeString()}</p>
+            <p className="mt-2 text-xs text-white/40">last tick {new Date(status.lastTickAt).toLocaleTimeString()}</p>
           )}
         </div>
-      </div>
+      </Reveal>
 
-      <div className="card">
+      <Reveal delay={0.3} className="card">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold">Portfolio</h2>
+          <h2 className="font-serif-display text-xl tracking-tight text-white">Portfolio</h2>
           <select className="input max-w-xs" value={pieChain ?? ''} onChange={(e) => setPieChain(Number(e.target.value))}>
             {chains.map((c) => <option key={c.chainId} value={c.chainId}>{chainTag(c)}</option>)}
           </select>
         </div>
         {pieData.length === 0 ? (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-white/40">
             No balances on {chainOf(pieChain ?? 0)?.name ?? 'this network'} (or the worker hasn&apos;t synced yet — it refreshes every ~5 min).
           </p>
         ) : (
@@ -224,30 +286,35 @@ export default function Overview() {
                 <p key={s.label} className="flex items-center gap-2 text-sm">
                   <span className="inline-block h-3 w-3 rounded-sm" style={{ background: s.color }} />
                   <span className="w-14 font-semibold">{s.label}</span>
-                  <span className="font-mono text-zinc-300">{maskNum(s.amount.toLocaleString(undefined, { maximumFractionDigits: 6 }))}</span>
-                  {s.usd > 0 && <span className="text-xs text-zinc-500">({maskNum(`$${s.usd.toFixed(2)}`)})</span>}
+                  <span className="font-mono text-white/70">{maskNum(s.amount.toLocaleString(undefined, { maximumFractionDigits: 6 }))}</span>
+                  {s.usd > 0 && <span className="text-xs text-white/40">({maskNum(`$${s.usd.toFixed(2)}`)})</span>}
                 </p>
               ))}
               {pieTotalUsd > 0 && (
-                <p className="pt-1 text-xs text-zinc-400">Total: <span className="font-semibold text-zinc-200">{maskNum(`$${pieTotalUsd.toFixed(2)}`)}</span></p>
+                <p className="pt-1 text-xs text-white/60">
+                  Total:{' '}
+                  <span className="font-semibold text-white/80">
+                    {privacy ? '•••••' : <CountUp value={pieTotalUsd} prefix="$" />}
+                  </span>
+                </p>
               )}
             </div>
           </div>
         )}
-      </div>
+      </Reveal>
 
-      <div className="card">
-        <h2 className="mb-3 text-sm font-semibold">Recent activity <span className="font-normal text-zinc-500">({status?.actions?.length ?? 0} shown, scroll for older)</span></h2>
+      <Reveal delay={0.45} className="card">
+        <h2 className="mb-3 font-serif-display text-xl tracking-tight text-white">Recent activity <span className="font-normal text-white/40">({status?.actions?.length ?? 0} shown, scroll for older)</span></h2>
         {(!status?.actions || status.actions.length === 0) && (
-          <p className="text-sm text-zinc-500">No actions yet. Create a rule to get started.</p>
+          <p className="text-sm text-white/40">No actions yet. Create a rule to get started.</p>
         )}
         <div className="max-h-96 space-y-2 overflow-y-auto pr-2">
           {status?.actions?.map((a: any) => {
             const explorer = chainOf(a.chainId)?.explorerTx
             return (
-              <div key={a.id} className="flex items-start justify-between gap-3 border-b border-zinc-800 pb-2 text-sm">
+              <div key={a.id} className="flex items-start justify-between gap-3 border-b border-white/10 pb-2 text-sm">
                 <div className="min-w-0 flex-1">
-                  <span className={`badge mr-2 ${STATUS_COLORS[a.status] ?? 'bg-zinc-800 text-zinc-300'}`}>{a.status}</span>
+                  <span className={`badge mr-2 ${STATUS_COLORS[a.status] ?? 'bg-white/10 text-white/70'}`}>{a.status}</span>
                   {a.summary}
                   {a.txHash && (
                     explorer ? (
@@ -255,26 +322,26 @@ export default function Overview() {
                         href={`${explorer}${a.txHash}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="ml-2 font-mono text-xs text-emerald-400 underline decoration-dotted hover:text-emerald-300"
+                        className="ml-2 font-mono text-xs text-purple-200/80 link-glow underline decoration-dotted hover:text-purple-100"
                         title="Open in block explorer"
                       >
                         {a.txHash.slice(0, 14)}… ↗
                       </a>
                     ) : (
-                      <span className="ml-2 font-mono text-xs text-emerald-400">{a.txHash.slice(0, 14)}…</span>
+                      <span className="ml-2 font-mono text-xs text-purple-200/80 link-glow">{a.txHash.slice(0, 14)}…</span>
                     )
                   )}
                   {a.error && (
-                    <p className="mt-1 break-all text-xs text-red-400" title={a.error}>
+                    <p className="mt-1 break-all text-xs text-rose-300/80" title={a.error}>
                       {a.error.length > 220 ? a.error.slice(0, 220) + ' …' : a.error}
                     </p>
                   )}
                 </div>
-                <span className="flex shrink-0 items-center gap-2 text-xs text-zinc-500">
+                <span className="flex shrink-0 items-center gap-2 text-xs text-white/40">
                   {new Date(a.createdAt).toLocaleString()}
                   {DISMISSABLE.includes(a.status) && (
                     <button
-                      className="rounded border border-zinc-700 px-1.5 py-0.5 text-zinc-400 hover:border-red-800 hover:text-red-400"
+                      className="rounded border border-white/15 px-1.5 py-0.5 text-white/60 hover:border-red-800 hover:text-rose-300/80"
                       title="Dismiss this entry"
                       onClick={() => dismiss(a.id)}
                     >
@@ -286,7 +353,7 @@ export default function Overview() {
             )
           })}
         </div>
-      </div>
+      </Reveal>
     </div>
   )
 }
