@@ -96,9 +96,12 @@ textarea.input {
 }
 select.input {
   @apply appearance-none;
+  /* the open menu is OS-rendered and can't be glass — keep it dark so it blends */
+  color-scheme: dark;
 }
 select.input option {
-  @apply bg-zinc-900 text-white;
+  background-color: #16121f;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .label {

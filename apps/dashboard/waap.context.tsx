@@ -57,6 +57,22 @@ export function WaaPProvider({ children }: { children: React.ReactNode }) {
       window.waap?.on?.('accountsChanged', (accounts: string[]) => {
         setAddress(accounts?.[0] ?? null)
       })
+      // some sessions only surface accounts after the provider's own handshake
+      window.waap?.on?.('connect', async () => {
+        try {
+          const accounts: string[] = await window.waap.request({ method: 'eth_accounts' })
+          if (accounts?.length > 0) setAddress(accounts[0])
+        } catch {}
+      })
+      // retry once: auto-reconnect can resolve a beat after init
+      setTimeout(async () => {
+        try {
+          if (window.waap?.getLoginMethod?.()) {
+            const accounts: string[] = await window.waap.request({ method: 'eth_accounts' })
+            if (!cancelled && accounts?.length > 0) setAddress(accounts[0])
+          }
+        } catch {}
+      }, 2000)
     })()
     return () => { cancelled = true }
   }, [])

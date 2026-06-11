@@ -108,6 +108,12 @@ export default function Overview() {
       .sort((a, b) => new Date(a.nextRunAt).getTime() - new Date(b.nextRunAt).getTime())
     return upcoming[0] ?? null
   }, [rules])
+  // anything the agent is actively working on (limit orders watching prices,
+  // scheduled rules awaiting their first tick, instants queued, executing now)
+  const liveRules = useMemo(
+    () => rules.filter((r) => r.status === 'active' || r.status === 'executing').length,
+    [rules]
+  )
   const countdown = useMemo(() => {
     if (!nextRule) return null
     const ms = new Date(nextRule.nextRunAt).getTime() - now
@@ -178,6 +184,15 @@ export default function Overview() {
                 {nextRule.tokenOut ? ` → ${nextRule.tokenOut}` : ''}
                 {nextRule.toAddress ? ` → ${nextRule.toAddress.slice(0, 8)}…` : ''}
                 <span className="text-white/30"> · {chainOf(nextRule.chainId)?.name}</span>
+              </p>
+            </>
+          ) : liveRules > 0 ? (
+            <>
+              <h1 className="font-serif-display text-5xl tracking-tight md:text-6xl">
+                {liveRules} rule{liveRules > 1 ? 's' : ''} <span className="italic text-purple-200/80 link-glow">live</span>
+              </h1>
+              <p className="mt-4 text-sm uppercase tracking-widest text-white/50">
+                the agent checks every 30 seconds — details in the <a href="/rules" className="text-purple-200/80 link-glow underline decoration-dotted">rules tab</a>
               </p>
             </>
           ) : (
