@@ -177,7 +177,8 @@ export default function Overview() {
           {nextRule && countdown ? (
             <>
               <h1 className="font-serif-display text-5xl tracking-tight md:text-6xl">
-                Next payment <span className="italic text-white/50">in</span>{' '}
+                Next {nextRule.action === 'send' ? 'payment' : nextRule.action}{' '}
+                <span className="italic text-white/50">in</span>{' '}
                 <span className="text-purple-200/90 link-glow tabular-nums">{countdown}</span>
               </h1>
               <p className="mt-4 text-sm uppercase tracking-widest text-white/50">
