@@ -22,6 +22,24 @@ const STATUS_COLORS: Record<string, string> = {
 
 const PIE_COLORS = ['#34d399', '#38bdf8', '#fbbf24', '#a78bfa', '#fb7185', '#a3e635', '#f472b6', '#22d3ee']
 
+// coingecko id → display symbol (for limit-order "watching" pills)
+const ID_SYMBOLS: Record<string, string> = {
+  ethereum: 'ETH', 'usd-coin': 'USDC', weth: 'WETH', tether: 'USDT',
+  sui: 'SUI', binancecoin: 'BNB', 'polygon-ecosystem-token': 'POL',
+}
+
+function formatEta(ms: number): string {
+  if (ms <= 0) return 'any moment'
+  const d = Math.floor(ms / 86_400_000)
+  const h = Math.floor((ms % 86_400_000) / 3_600_000)
+  const m = Math.floor((ms % 3_600_000) / 60_000)
+  const s = Math.floor((ms % 60_000) / 1000)
+  if (d > 0) return `${d}d ${h}h`
+  if (h > 0) return `${h}h ${m}m`
+  if (m > 0) return `${m}m ${s}s`
+  return `${s}s`
+}
+
 function chainTag(c?: ChainInfo): string {
   if (!c) return ''
   return c.testnet ? `🧪 ${c.name} (testnet)` : `🔴 ${c.name} (MAINNET)`
@@ -115,19 +133,32 @@ export default function Overview() {
     () => rules.filter((r) => r.status === 'active' || r.status === 'executing').length,
     [rules]
   )
-  const countdown = useMemo(() => {
-    if (!nextRule) return null
-    const ms = new Date(nextRule.nextRunAt).getTime() - now
-    if (ms <= 0) return 'any moment'
-    const d = Math.floor(ms / 86_400_000)
-    const h = Math.floor((ms % 86_400_000) / 3_600_000)
-    const m = Math.floor((ms % 3_600_000) / 60_000)
-    const s = Math.floor((ms % 60_000) / 1000)
-    if (d > 0) return `${d}d ${h}h`
-    if (h > 0) return `${h}h ${m}m`
-    if (m > 0) return `${m}m ${s}s`
-    return `${s}s`
-  }, [nextRule, now])
+  const countdown = useMemo(
+    () => (nextRule ? formatEta(new Date(nextRule.nextRunAt).getTime() - now) : null),
+    [nextRule, now]
+  )
+
+  // queue strip: every other live rule as a quiet glass pill under the hero
+  const queue = useMemo(() => {
+    const items: { key: string; text: string; sort: number }[] = []
+    for (const r of rules) {
+      if (!(r.status === 'active' || r.status === 'executing')) continue
+      if (nextRule && r.id === nextRule.id) continue
+      const token = r.tokenIn ?? chains.find((c) => c.chainId === r.chainId)?.nativeSymbol ?? ''
+      const base = `${r.action} ${r.amount} ${token}${r.tokenOut ? ` → ${r.tokenOut}` : ''}`
+      if (r.type === 'limit_order') {
+        items.push({ key: r.id, sort: 2, text: `watching: ${ID_SYMBOLS[r.priceTokenId] ?? r.priceTokenId} ${r.direction} $${r.targetPrice} → ${base}` })
+      } else if (r.type === 'instant' || r.status === 'executing') {
+        items.push({ key: r.id, sort: 0, text: `executing momentarily: ${base}` })
+      } else if (r.nextRunAt) {
+        const ms = new Date(r.nextRunAt).getTime() - now
+        items.push({ key: r.id, sort: 1 + ms / 1e12, text: `then: ${base} · ${formatEta(ms)}` })
+      } else {
+        items.push({ key: r.id, sort: 3, text: `scheduled: ${base} · awaiting first tick` })
+      }
+    }
+    return items.sort((a, b) => a.sort - b.sort)
+  }, [rules, nextRule, now, chains])
 
   const DISMISSABLE = ['error', 'denied', 'timeout', 'skipped', 'dry_run']
   const dismiss = async (id: string) => {
@@ -206,6 +237,20 @@ export default function Overview() {
                 create a recurring rule and the agent takes it from there
               </p>
             </>
+          )}
+          {queue.length > 0 && (
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
+              {queue.slice(0, 3).map((q) => (
+                <span key={q.key} className="glass-pill px-3.5 py-1.5 text-xs text-white/60">
+                  {q.text}
+                </span>
+              ))}
+              {queue.length > 3 && (
+                <a href="/rules" className="glass-pill px-3.5 py-1.5 text-xs text-purple-200/80 link-glow hover:bg-white/5">
+                  +{queue.length - 3} more
+                </a>
+              )}
+            </div>
           )}
         </section>
       </Reveal>
