@@ -89,7 +89,7 @@ export default function PrivilegesPage() {
               onChange={(v) => setForm((f) => ({ ...f, chainId: Number(v) }))}
               options={chains.filter((c) => c.family === 'evm').map((c) => ({
                 value: String(c.chainId),
-                label: c.testnet ? `🧪 ${c.name} — TESTNET` : `🔴 ${c.name} — MAINNET (real funds)`,
+                label: c.testnet ? `🧪 ${c.name} · testnet` : `🔴 ${c.name} · MAINNET`,
               }))}
             />
           </div>

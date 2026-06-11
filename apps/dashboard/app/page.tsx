@@ -282,6 +282,7 @@ export default function Overview() {
           <h2 className="font-serif-display text-xl tracking-tight text-white">Portfolio</h2>
           <GlassSelect
             className="w-64"
+            menuAlign="right"
             value={String(pieChain ?? '')}
             onChange={(v) => setPieChain(Number(v))}
             options={chains.map((c) => ({ value: String(c.chainId), label: chainTag(c) }))}

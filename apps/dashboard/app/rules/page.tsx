@@ -15,7 +15,7 @@ const WEEKDAYS = [
 
 function chainLabel(c: ChainInfo): string {
   const suffix = c.family === 'sui' ? ' · send only' : ''
-  return c.testnet ? `🧪 ${c.name} — TESTNET${suffix}` : `🔴 ${c.name} — MAINNET (real funds)${suffix}`
+  return c.testnet ? `🧪 ${c.name} · testnet${suffix}` : `🔴 ${c.name} · MAINNET${suffix}`
 }
 
 // ----- friendly schedule builder: dropdowns in, cron out -----
