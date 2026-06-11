@@ -46,7 +46,7 @@ export default function GlassSelect({
   const selected = options.find((o) => o.value === value)
 
   return (
-    <div ref={ref} className={`relative ${className ?? ''}`}>
+    <div ref={ref} className={`relative ${open ? 'glass-select-open' : ''} ${className ?? ''}`}>
       <button
         type="button"
         disabled={disabled}
@@ -66,7 +66,7 @@ export default function GlassSelect({
         <div className={`absolute top-full z-30 mt-2 w-max min-w-full max-w-[19rem] ${menuAlign === 'right' ? 'right-0' : 'left-0'}`}>
           <div
             className="liquid-glass max-h-64 overflow-y-auto rounded-2xl p-1.5"
-            style={{ background: 'rgba(28, 22, 44, 0.45)', backdropFilter: 'blur(28px) saturate(1.3)', WebkitBackdropFilter: 'blur(28px) saturate(1.3)' }}
+            style={{ background: 'rgba(22, 18, 31, 0.97)' }}
           >
             {options.map((o) => (
               <button

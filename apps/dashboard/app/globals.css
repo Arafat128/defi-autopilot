@@ -132,6 +132,14 @@ select.input option {
   @apply fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full px-5 py-2.5 text-sm text-white/90;
 }
 
+/* lift a card above its sibling cards while one of its dropdowns is open —
+   backdrop-filter makes every card a stacking context, so without this a menu
+   can paint underneath the next card on the page */
+.card:has(.glass-select-open),
+.liquid-glass:has(.glass-select-open) {
+  z-index: 40;
+}
+
 /* subtle scrollbars over glass */
 *::-webkit-scrollbar {
   width: 6px;
