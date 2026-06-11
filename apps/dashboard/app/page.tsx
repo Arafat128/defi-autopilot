@@ -288,13 +288,17 @@ export default function Overview() {
             options={chains.map((c) => ({ value: String(c.chainId), label: chainTag(c) }))}
           />
         </div>
-        {pieData.length === 0 ? (
-          <p className="text-sm text-white/40">
-            No balances on {chainOf(pieChain ?? 0)?.name ?? 'this network'} (or the worker hasn&apos;t synced yet — it refreshes every ~5 min).
-          </p>
-        ) : (
-          <div className="flex flex-wrap items-center gap-6">
-            <Donut slices={pieData} />
+        <div className="flex flex-wrap items-center gap-6">
+          {/* always show the donut — an empty ring when the network has no funds,
+              so the card never changes size while switching networks */}
+          <Donut
+            slices={
+              pieData.length > 0
+                ? pieData
+                : [{ label: 'no funds', value: 1, color: 'rgba(255,255,255,0.08)' }]
+            }
+          />
+          {pieData.length > 0 ? (
             <div className="space-y-1">
               {pieData.map((s) => (
                 <p key={s.label} className="flex items-center gap-2 text-sm">
@@ -313,8 +317,15 @@ export default function Overview() {
                 </p>
               )}
             </div>
-          </div>
-        )}
+          ) : (
+            <div>
+              <p className="text-sm text-white/60">No funds on {chainOf(pieChain ?? 0)?.name ?? 'this network'}.</p>
+              <p className="mt-1 text-xs text-white/40">
+                Send assets to the agent wallet, or wait for the next sync (~5 min).
+              </p>
+            </div>
+          )}
+        </div>
       </Reveal>
 
       <Reveal delay={0.45} className="card">
