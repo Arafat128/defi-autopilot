@@ -1,6 +1,10 @@
 'use client'
 
-// Cinematic scroll/mount reveal: fade + slide up, staggerable via `delay`.
+// Cinematic scroll/mount reveal: slide up + subtle scale, staggerable via
+// `delay`. Deliberately does NOT animate opacity: fading an element (or any
+// ancestor of one) with backdrop-filter makes the browser suspend the frosted
+// blur until the fade ends — glass cards would flash unblurred for ~1s.
+// Transforms don't have that side effect, so blur stays on from frame one.
 import { motion, useInView } from 'framer-motion'
 import { useRef } from 'react'
 
@@ -21,8 +25,8 @@ export default function Reveal({
     <motion.div
       ref={ref}
       className={className}
-      initial={{ opacity: 0, y }}
-      animate={inView ? { opacity: 1, y: 0 } : undefined}
+      initial={{ y, scale: 0.98 }}
+      animate={inView ? { y: 0, scale: 1 } : undefined}
       transition={{ duration: 0.8, delay, ease: [0.21, 0.6, 0.35, 1] }}
     >
       {children}
