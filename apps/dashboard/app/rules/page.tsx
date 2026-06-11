@@ -1,0 +1,391 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+
+interface ChainInfo { chainId: number; name: string; testnet: boolean; family: string; nativeSymbol: string; explorerTx: string | null }
+
+const WEEKDAYS = [
+  { v: '1', label: 'Monday' }, { v: '2', label: 'Tuesday' }, { v: '3', label: 'Wednesday' },
+  { v: '4', label: 'Thursday' }, { v: '5', label: 'Friday' }, { v: '6', label: 'Saturday' }, { v: '0', label: 'Sunday' },
+]
+
+function chainLabel(c: ChainInfo): string {
+  const suffix = c.family === 'sui' ? ' · send only' : ''
+  return c.testnet ? `🧪 ${c.name} — TESTNET${suffix}` : `🔴 ${c.name} — MAINNET (real funds)${suffix}`
+}
+
+// ----- friendly schedule builder: dropdowns in, cron out -----
+interface Sched { freq: string; time: string; everyMin: string; everyHr: string; weekday: string; dom: string; custom: string }
+const defaultSched: Sched = { freq: 'daily', time: '09:00', everyMin: '30', everyHr: '6', weekday: '1', dom: '1', custom: '0 9 * * *' }
+
+function buildCron(s: Sched): string {
+  const [h, m] = (s.time || '09:00').split(':').map((x) => String(parseInt(x, 10)))
+  switch (s.freq) {
+    case 'minutes': return `*/${parseInt(s.everyMin, 10) || 30} * * * *`
+    case 'hours': return `0 */${parseInt(s.everyHr, 10) || 6} * * *`
+    case 'daily': return `${m} ${h} * * *`
+    case 'weekly': return `${m} ${h} * * ${s.weekday}`
+    case 'monthly': return `${m} ${h} ${parseInt(s.dom, 10) || 1} * *`
+    default: return s.custom
+  }
+}
+
+function describeCron(cron: string): string {
+  const parts = cron.trim().split(/\s+/)
+  if (parts.length !== 5) return 'invalid schedule'
+  const [min, hour, dom, , dow] = parts
+  const t = (h: string, mn: string) => `${h.padStart(2, '0')}:${mn.padStart(2, '0')}`
+  if (min.startsWith('*/') && hour === '*') return `every ${min.slice(2)} minutes`
+  if (hour.startsWith('*/') ) return `every ${hour.slice(2)} hours`
+  if (dom === '*' && dow === '*') return `every day at ${t(hour, min)}`
+  if (dow !== '*') return `every ${WEEKDAYS.find((w) => w.v === dow)?.label ?? `weekday ${dow}`} at ${t(hour, min)}`
+  if (dom !== '*') return `on day ${dom} of every month at ${t(hour, min)}`
+  return `cron: ${cron}`
+}
+
+const emptyForm = {
+  type: 'limit_order',
+  action: 'swap',
+  chainId: 11155111,
+  toChainId: 8453,
+  tokenIn: 'ETH',
+  tokenOut: 'USDC',
+  tokenOutCustom: '',
+  amount: '0.001',
+  toAddress: '',
+  priceTokenId: 'ethereum',
+  targetPrice: '',
+  direction: 'above',
+}
+
+interface TokenInfo { symbol: string; coingeckoId: string }
+
+export default function RulesPage() {
+  const [chains, setChains] = useState<ChainInfo[]>([])
+  const [tokensCfg, setTokensCfg] = useState<Record<string, TokenInfo[]>>({})
+  // symbol-only view of the same config, used by the dropdowns/effects
+  const tokens = useMemo(
+    () => Object.fromEntries(Object.entries(tokensCfg).map(([k, v]) => [k, v.map((t) => t.symbol)])) as Record<string, string[]>,
+    [tokensCfg]
+  )
+  const [rules, setRules] = useState<any[]>([])
+  const [form, setForm] = useState<any>(emptyForm)
+  const [sched, setSched] = useState<Sched>(defaultSched)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const load = () => fetch('/api/rules').then((r) => r.json()).then(setRules).catch(() => {})
+  useEffect(() => {
+    fetch('/api/config').then((r) => r.json()).then((c) => { setChains(c.chains); setTokensCfg(c.tokens) }).catch(() => {})
+    load()
+    const t = setInterval(load, 10_000)
+    return () => clearInterval(t)
+  }, [])
+
+  const set = (k: string, v: any) => setForm((f: any) => ({ ...f, [k]: v }))
+  const setS = (k: keyof Sched, v: string) => setSched((s) => ({ ...s, [k]: v }))
+
+  const cron = useMemo(() => buildCron(sched), [sched])
+  const chainTokens = tokens[String(form.chainId)] ?? ['ETH', 'WETH', 'USDC']
+  // token OUT comes from the DESTINATION network when bridging
+  const outChainId = form.action === 'bridge' ? form.toChainId : form.chainId
+  const outTokens = tokens[String(outChainId)] ?? chainTokens
+  const selectedChain = chains.find((c) => c.chainId === form.chainId)
+  const isMainnet = selectedChain ? !selectedChain.testnet : false
+  const isSui = selectedChain?.family === 'sui'
+  const nativeSymbol = selectedChain?.nativeSymbol ?? 'ETH'
+
+  // Limit orders watch the price of one of the tokens in the pair being traded
+  // (token in / token out) — not an unrelated static list.
+  const watchOptions = useMemo(() => {
+    const opts: { symbol: string; id: string }[] = []
+    const add = (sym: string | undefined, chainKey: string) => {
+      if (!sym || sym === '__custom' || sym.startsWith('0x')) return
+      const t = tokensCfg[chainKey]?.find((x) => x.symbol === sym)
+      if (t && !opts.some((o) => o.id === t.coingeckoId)) opts.push({ symbol: t.symbol, id: t.coingeckoId })
+    }
+    if (form.action === 'send') add(nativeSymbol, String(form.chainId))
+    else {
+      add(form.tokenIn, String(form.chainId))
+      add(form.tokenOut, String(outChainId))
+    }
+    return opts.length > 0 ? opts : [{ symbol: 'ETH', id: 'ethereum' }]
+  }, [tokensCfg, form.action, form.tokenIn, form.tokenOut, form.chainId, outChainId, nativeSymbol])
+
+  // keep the watched token in sync with the pair
+  useEffect(() => {
+    if (form.type !== 'limit_order') return
+    if (!watchOptions.some((o) => o.id === form.priceTokenId)) {
+      set('priceTokenId', watchOptions[0].id)
+    }
+  }, [watchOptions, form.type, form.priceTokenId])
+
+  // Sui supports send only — force the action when a Sui chain is picked
+  useEffect(() => {
+    if (isSui && form.action !== 'send') set('action', 'send')
+  }, [isSui, form.action])
+
+  // When networks change, snap token selections to tokens that actually exist
+  // there (otherwise the form silently keeps stale values). Token OUT follows
+  // the destination network for bridges; "__custom" (pasted address) is kept.
+  useEffect(() => {
+    const inList = tokens[String(form.chainId)]
+    const outList = tokens[String(form.action === 'bridge' ? form.toChainId : form.chainId)]
+    if (!inList || inList.length === 0) return
+    setForm((f: any) => {
+      const next = { ...f }
+      if (!inList.includes(f.tokenIn)) next.tokenIn = inList[0]
+      const sameChain = f.action !== 'bridge'
+      if (outList && f.tokenOut !== '__custom') {
+        const conflict = sameChain && next.tokenIn === f.tokenOut
+        if (!outList.includes(f.tokenOut) || conflict) {
+          next.tokenOut =
+            outList.find((t: string) => (!sameChain || t !== next.tokenIn) && (t === 'USDC' || t === 'USDT')) ??
+            outList.find((t: string) => !sameChain || t !== next.tokenIn) ?? outList[0]
+        }
+      }
+      return next
+    })
+  }, [form.chainId, form.toChainId, form.action, tokens])
+
+  const submit = async () => {
+    setBusy(true)
+    setError('')
+    const res = await fetch('/api/rules', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ...form,
+        // send rules don't need swap tokens; keep the audit data clean
+        tokenIn: form.action === 'send' ? nativeSymbol : form.tokenIn,
+        tokenOut: form.action === 'send' ? null : form.tokenOut === '__custom' ? form.tokenOutCustom : form.tokenOut,
+        targetPrice: form.targetPrice ? Number(form.targetPrice) : null,
+        cron: form.type === 'scheduled' ? cron : null,
+      }),
+    })
+    setBusy(false)
+    if (!res.ok) {
+      setError((await res.json()).error ?? 'failed')
+      return
+    }
+    setForm(emptyForm)
+    setSched(defaultSched)
+    load()
+  }
+
+  const patch = async (id: string, status: string) => {
+    await fetch(`/api/rules/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status }) })
+    load()
+  }
+  const remove = async (id: string) => {
+    await fetch(`/api/rules/${id}`, { method: 'DELETE' })
+    load()
+  }
+
+  const chainName = (id: number) => {
+    const c = chains.find((x) => x.chainId === id)
+    return c ? `${c.name}${c.testnet ? '' : ' ⚠MAINNET'}` : `chain ${id}`
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="card">
+        <h2 className="mb-4 text-sm font-semibold">Create rule</h2>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          <div>
+            <label className="label">Type</label>
+            <select className="input" value={form.type} onChange={(e) => set('type', e.target.value)}>
+              <option value="limit_order">Limit order (when price hits target)</option>
+              <option value="scheduled">Scheduled (repeating)</option>
+              <option value="instant">Instant (run once, now)</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Action</label>
+            <select className="input" value={form.action} onChange={(e) => set('action', e.target.value)} disabled={isSui}>
+              {!isSui && <option value="swap">Swap</option>}
+              {!isSui && <option value="bridge">Bridge</option>}
+              <option value="send">Send</option>
+            </select>
+            {isSui && <p className="mt-1 text-xs text-zinc-500">Sui supports send only</p>}
+          </div>
+          <div>
+            <label className="label">Network</label>
+            <select className="input" value={form.chainId} onChange={(e) => set('chainId', Number(e.target.value))}>
+              {chains.map((c) => <option key={c.chainId} value={c.chainId}>{chainLabel(c)}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="label">Amount ({form.action === 'send' ? nativeSymbol : form.tokenIn})</label>
+            <input className="input" value={form.amount} onChange={(e) => set('amount', e.target.value)} />
+          </div>
+
+          {form.action !== 'send' && (
+            <>
+              <div>
+                <label className="label">Token in</label>
+                <select className="input" value={form.tokenIn} onChange={(e) => set('tokenIn', e.target.value)}>
+                  {chainTokens.map((t) => <option key={t}>{t}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="label">Token out {form.action === 'bridge' ? '(on destination)' : ''}</label>
+                <select className="input" value={form.tokenOut} onChange={(e) => set('tokenOut', e.target.value)}>
+                  {outTokens.map((t) => <option key={t} value={t}>{t}</option>)}
+                  <option value="__custom">Custom contract address…</option>
+                </select>
+              </div>
+              {form.tokenOut === '__custom' && (
+                <div className="col-span-2">
+                  <label className="label">Token contract address {form.action === 'bridge' ? `(on ${chains.find((c) => c.chainId === outChainId)?.name ?? 'destination'})` : ''}</label>
+                  <input className="input font-mono" placeholder="0x…" value={form.tokenOutCustom} onChange={(e) => set('tokenOutCustom', e.target.value.trim())} />
+                  <p className="mt-1 text-xs text-amber-400">⚠ Double-check the address — anyone can deploy a token with any name. Routing goes through LI.FI.</p>
+                </div>
+              )}
+            </>
+          )}
+          {form.action === 'bridge' && (
+            <div>
+              <label className="label">To network</label>
+              <select className="input" value={form.toChainId} onChange={(e) => set('toChainId', Number(e.target.value))}>
+                {chains.filter((c) => c.chainId !== form.chainId && c.testnet === selectedChain?.testnet && c.family === 'evm').map((c) => (
+                  <option key={c.chainId} value={c.chainId}>{chainLabel(c)}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          {form.action === 'send' && (
+            <div className="col-span-2">
+              <label className="label">Recipient address</label>
+              <input className="input" placeholder="0x…" value={form.toAddress} onChange={(e) => set('toAddress', e.target.value)} />
+            </div>
+          )}
+
+          {form.type === 'limit_order' && (
+            <>
+              <div>
+                <label className="label">Watch price of</label>
+                <select className="input" value={form.priceTokenId} onChange={(e) => set('priceTokenId', e.target.value)}>
+                  {watchOptions.map((o) => <option key={o.id} value={o.id}>{o.symbol}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="label">Direction</label>
+                <select className="input" value={form.direction} onChange={(e) => set('direction', e.target.value)}>
+                  <option value="above">crosses above</option>
+                  <option value="below">crosses below</option>
+                </select>
+              </div>
+              <div>
+                <label className="label">Target price (USD)</label>
+                <input className="input" type="number" value={form.targetPrice} onChange={(e) => set('targetPrice', e.target.value)} />
+              </div>
+            </>
+          )}
+
+          {form.type === 'scheduled' && (
+            <>
+              <div>
+                <label className="label">Repeat</label>
+                <select className="input" value={sched.freq} onChange={(e) => setS('freq', e.target.value)}>
+                  <option value="minutes">Every X minutes</option>
+                  <option value="hours">Every X hours</option>
+                  <option value="daily">Daily at a time</option>
+                  <option value="weekly">Weekly on a day</option>
+                  <option value="monthly">Monthly on a date</option>
+                  <option value="custom">Custom (cron)</option>
+                </select>
+              </div>
+              {sched.freq === 'minutes' && (
+                <div>
+                  <label className="label">Every how many minutes</label>
+                  <input className="input" type="number" min={1} max={59} value={sched.everyMin} onChange={(e) => setS('everyMin', e.target.value)} />
+                </div>
+              )}
+              {sched.freq === 'hours' && (
+                <div>
+                  <label className="label">Every how many hours</label>
+                  <input className="input" type="number" min={1} max={23} value={sched.everyHr} onChange={(e) => setS('everyHr', e.target.value)} />
+                </div>
+              )}
+              {['daily', 'weekly', 'monthly'].includes(sched.freq) && (
+                <div>
+                  <label className="label">At time</label>
+                  <input className="input" type="time" value={sched.time} onChange={(e) => setS('time', e.target.value)} />
+                </div>
+              )}
+              {sched.freq === 'weekly' && (
+                <div>
+                  <label className="label">On day</label>
+                  <select className="input" value={sched.weekday} onChange={(e) => setS('weekday', e.target.value)}>
+                    {WEEKDAYS.map((w) => <option key={w.v} value={w.v}>{w.label}</option>)}
+                  </select>
+                </div>
+              )}
+              {sched.freq === 'monthly' && (
+                <div>
+                  <label className="label">Day of month (1–28)</label>
+                  <input className="input" type="number" min={1} max={28} value={sched.dom} onChange={(e) => setS('dom', e.target.value)} />
+                </div>
+              )}
+              {sched.freq === 'custom' && (
+                <div className="col-span-2">
+                  <label className="label">Cron expression (advanced)</label>
+                  <input className="input" value={sched.custom} onChange={(e) => setS('custom', e.target.value)} />
+                </div>
+              )}
+              <div className="col-span-2 md:col-span-4">
+                <p className="text-xs text-emerald-400">⏰ Runs {describeCron(cron)} <span className="text-zinc-500">(cron: {cron}, your PC&apos;s local time)</span></p>
+              </div>
+            </>
+          )}
+        </div>
+
+        {isMainnet && (
+          <p className="mt-3 rounded-lg border border-red-900 bg-red-950 px-3 py-2 text-sm text-red-300">
+            ⚠ MAINNET selected — this will use REAL funds when DRY RUN is off.
+          </p>
+        )}
+        {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+        <button className="btn mt-4" onClick={submit} disabled={busy}>
+          {busy ? 'Saving…' : form.type === 'instant' ? 'Queue now' : 'Create rule'}
+        </button>
+      </div>
+
+      <div className="card">
+        <h2 className="mb-3 text-sm font-semibold">Rules</h2>
+        {rules.length === 0 && <p className="text-sm text-zinc-500">No rules yet.</p>}
+        <div className="space-y-2">
+          {rules.map((r) => (
+            <div key={r.id} className="flex items-center justify-between gap-3 border-b border-zinc-800 pb-2 text-sm">
+              <div className="min-w-0 flex-1">
+                <span className="badge mr-2 bg-zinc-800 text-zinc-300">{r.type.replace('_', ' ')}</span>
+                <span className={`badge mr-2 ${r.status === 'active' ? 'bg-emerald-900 text-emerald-300' : r.status === 'error' ? 'bg-red-900 text-red-300' : 'bg-zinc-800 text-zinc-400'}`}>{r.status}</span>
+                <span className={`badge mr-2 ${chains.find((c) => c.chainId === r.chainId)?.testnet === false ? 'bg-red-900 text-red-300' : 'bg-sky-900 text-sky-300'}`}>{chainName(r.chainId)}</span>
+                {r.action} {r.amount} {r.action === 'send' ? (r.tokenIn ?? chains.find((c) => c.chainId === r.chainId)?.nativeSymbol ?? 'ETH') : r.tokenIn}
+                {r.action !== 'send' && r.tokenOut ? ` → ${r.tokenOut}` : ''}
+                {r.action === 'bridge' && r.toChainId ? ` → ${chainName(r.toChainId)}` : ''}
+                {r.toAddress ? ` → ${r.toAddress.slice(0, 8)}…` : ''}
+                {r.type === 'limit_order' && ` when ${r.priceTokenId} ${r.direction} $${r.targetPrice}`}
+                {r.type === 'scheduled' && r.cron && ` — ${describeCron(r.cron)}`}
+                {r.lastError && (
+                  <p className="mt-1 break-all text-xs text-red-400" title={r.lastError}>
+                    {r.lastError.length > 220 ? r.lastError.slice(0, 220) + ' …' : r.lastError}
+                  </p>
+                )}
+                {r.failCount > 0 && r.status === 'active' && (
+                  <p className="mt-0.5 text-xs text-amber-400">⚠ {r.failCount} consecutive failure{r.failCount > 1 ? 's' : ''} — auto-pauses at 5</p>
+                )}
+              </div>
+              <div className="flex shrink-0 gap-2">
+                {r.status === 'active' && <button className="btn-secondary" onClick={() => patch(r.id, 'paused')}>Pause</button>}
+                {r.status === 'paused' && <button className="btn-secondary" onClick={() => patch(r.id, 'active')}>Resume</button>}
+                <button className="btn-danger" onClick={() => remove(r.id)}>Delete</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}

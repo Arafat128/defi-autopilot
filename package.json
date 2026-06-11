@@ -1,0 +1,24 @@
+{
+  "name": "defi-autopilot",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/dashboard",
+    "dashboard:prod": "npm run build -w apps/dashboard && npm run start -w apps/dashboard",
+    "dashboard:start": "npm run start -w apps/dashboard",
+    "worker": "npm run start -w apps/worker",
+    "build": "npm run build -w apps/dashboard",
+    "db:generate": "prisma generate --schema packages/core/prisma/schema.prisma",
+    "db:push": "prisma db push --schema packages/core/prisma/schema.prisma",
+    "db:studio": "prisma studio --schema packages/core/prisma/schema.prisma",
+    "postinstall": "prisma generate --schema packages/core/prisma/schema.prisma"
+  },
+  "devDependencies": {
+    "@human.tech/waap-cli": "^1.0.2",
+    "prisma": "^5.22.0"
+  }
+}

@@ -1,0 +1,13 @@
+services:
+  agent:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: "file:../../../data/autopilot.db"
+    volumes:
+      - waap-session:/root/.waap-cli   # persist waap-cli login session
+      - ./data:/app/data               # persist SQLite DB
+    restart: unless-stopped
+
+volumes:
+  waap-session:
