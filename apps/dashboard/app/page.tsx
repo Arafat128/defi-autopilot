@@ -154,23 +154,17 @@ export default function Overview() {
   }, [portfolio, pieChain])
   const pieTotalUsd = pieData.reduce((s, x) => s + x.usd, 0)
 
-  if (!isConnected) {
-    return (
-      <Reveal>
-        <div className="card py-20 text-center">
-          <h1 className="font-serif-display text-5xl tracking-tight">
-            Recurring <span className="italic text-white/50">Agent</span>
-          </h1>
-          <p className="mt-4 text-white/50">Log in with WaaP (top right) to manage your agent.</p>
-        </div>
-      </Reveal>
-    )
-  }
-
   const workerAlive = status?.lastTickAt && Date.now() - new Date(status.lastTickAt).getTime() < 120_000
 
   return (
     <div className="space-y-6">
+      {!isConnected && (
+        <Reveal>
+          <p className="glass-pill px-5 py-2.5 text-center text-xs uppercase tracking-widest text-white/50">
+            viewing only — log in with WaaP (top right) to mint <span className="text-purple-200/70">privileges</span>
+          </p>
+        </Reveal>
+      )}
       <Reveal y={50}>
         <section className="px-2 py-10 text-center md:py-14">
           {nextRule && countdown ? (
