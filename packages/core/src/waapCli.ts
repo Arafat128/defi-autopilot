@@ -81,13 +81,15 @@ export function runWaapCli(args: string[], opts: { timeoutMs?: number } = {}): P
 
   return new Promise((resolve) => {
     const [cmd, ...prefix] = resolveCli()
-    // direct node invocation needs no shell; .cmd shims on Windows do
-    const isDirectNode = cmd === process.execPath
-    const useShell = process.platform === 'win32' && !isDirectNode
     const argv = [...prefix, ...fullArgs]
-    const child = useShell
-      ? spawn([quoteArg(cmd), ...argv.map(quoteArg)].join(' '), { shell: true, windowsHide: true })
-      : spawn(cmd, argv, { windowsHide: true })
+    // NEVER use a shell: args are always passed as an array, so no value
+    // (recipient, calldata, amount, privilege token) can ever be interpreted
+    // by cmd.exe/sh. The preferred resolution runs the CLI's JS entry via this
+    // node binary (cmd = node.exe), which spawns fine with shell:false on every
+    // platform. A bare-name/.cmd fallback that can't launch shell-less will
+    // surface as a clean 'error' via child.on('error') rather than an
+    // injectable shell string.
+    const child = spawn(cmd, argv, { windowsHide: true })
 
     let stdout = ''
     let stderr = ''

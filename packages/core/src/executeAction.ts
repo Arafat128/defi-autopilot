@@ -39,6 +39,14 @@ export async function executeAction(tx: TxRequest): Promise<ExecResult> {
   if (!rpc && !isSui) return fail('error', `Missing RPC env var ${chain.rpcEnvVar} — always pass --rpc explicitly`)
   if (isSui && tx.data) return fail('error', 'Sui supports plain sends only (no calldata)')
 
+  // Fail CLOSED on unknown value: usdValue is amount × price, and price is 0
+  // when the feed is down/rate-limited. A value-moving tx with usdValue 0/NaN
+  // must NOT slip past the per-tx cap as if it were $0. 'approve' moves no
+  // funds (zero-value allowance call) and is exempt.
+  const movesValue = tx.actionType !== 'approve'
+  if (movesValue && !(tx.usdValue > 0)) {
+    return fail('skipped', 'App limit: USD value unknown (price feed unavailable) — failing closed instead of treating as $0')
+  }
   if (tx.usdValue > APP_LIMITS.maxTxUsd) {
     return fail('skipped', `App limit: tx ~$${tx.usdValue.toFixed(2)} exceeds per-tx max $${APP_LIMITS.maxTxUsd}`)
   }
@@ -62,7 +70,7 @@ export async function executeAction(tx: TxRequest): Promise<ExecResult> {
   }
 
   // ---- (b) find a valid Privilege for this chain + recipient ----
-  let privilege: { id: string; token: string } | null = null
+  let privilege: { id: string; token: string; cap: number } | null = null
   const now = new Date()
   const candidates = await prisma.privilege.findMany({
     where: { chainId: tx.chainId, revoked: false, exhausted: false, expiresAt: { gt: now } },
@@ -74,7 +82,7 @@ export async function executeAction(tx: TxRequest): Promise<ExecResult> {
     const budgetOk = p.spentUsd + tx.usdValue <= parseFloat(p.amountUsd)
     if (addressOk && budgetOk) {
       try {
-        privilege = { id: p.id, token: decryptToken(p.encryptedToken) }
+        privilege = { id: p.id, token: decryptToken(p.encryptedToken), cap: parseFloat(p.amountUsd) }
         break
       } catch (e) {
         console.error(`[executeAction] failed to decrypt privilege ${p.id}:`, e)
@@ -108,6 +116,35 @@ export async function executeAction(tx: TxRequest): Promise<ExecResult> {
     return { status: 'dry_run', actionId: action.id, usedPrivilege: !!privilege }
   }
 
+  // ---- atomically RESERVE the privilege budget BEFORE sending, so two worker
+  // instances can never both spend the same grant past its cap. The guarded
+  // updateMany only succeeds if the budget is still available; the reservation
+  // is released below if the send doesn't actually go through. ----
+  let reservedPrivilegeId: string | null = null
+  if (privilege) {
+    const r = await prisma.privilege.updateMany({
+      where: { id: privilege.id, revoked: false, exhausted: false, spentUsd: { lte: privilege.cap - tx.usdValue } },
+      data: { spentUsd: { increment: tx.usdValue } },
+    })
+    if (r.count === 1) {
+      reservedPrivilegeId = privilege.id
+    } else {
+      // budget vanished (concurrent spend / revoked) → drop the privilege and
+      // fall back to the normal approval path
+      const i = args.indexOf('--permission-token')
+      if (i >= 0) args.splice(i, 2)
+      privilege = null
+    }
+  }
+  const releaseReservation = async () => {
+    if (reservedPrivilegeId) {
+      await prisma.privilege
+        .update({ where: { id: reservedPrivilegeId }, data: { spentUsd: { decrement: tx.usdValue } } })
+        .catch((e) => console.error('[executeAction] failed to release privilege reservation:', e))
+      reservedPrivilegeId = null
+    }
+  }
+
   // ---- (d) execute. Without a privilege the CLI may block up to 5 min on
   // the user's native Telegram Approve/Deny (t.me/waap_xyz_bot). ----
   if (!privilege) {
@@ -118,22 +155,18 @@ export async function executeAction(tx: TxRequest): Promise<ExecResult> {
   if (result.ok) {
     const txHash: string | undefined =
       result.json?.txHash ?? result.json?.transactionHash ?? result.json?.hash ?? result.json?.digest
+    // budget already reserved above — nothing to increment here
     await prisma.action.update({
       where: { id: action.id },
       data: { status: 'executed', txHash, command: commandForAudit, privilegeId: privilege?.id },
     })
-    if (privilege) {
-      await prisma.privilege.update({
-        where: { id: privilege.id },
-        data: { spentUsd: { increment: tx.usdValue } },
-      })
-    }
     return { status: 'executed', txHash, actionId: action.id, usedPrivilege: !!privilege }
   }
 
   // Privilege failed (expired / cap exceeded)? Mark it and fall back to the
   // normal approval path once.
   if (privilege && /expir|exceed|cap|limit|invalid.*token|privilege/i.test(result.error ?? '')) {
+    await releaseReservation() // the tx didn't go through — give the budget back
     await prisma.privilege.update({ where: { id: privilege.id }, data: { exhausted: true } })
     await prisma.action.update({
       where: { id: action.id },
@@ -154,6 +187,7 @@ export async function executeAction(tx: TxRequest): Promise<ExecResult> {
     return { status, error: retry.error, actionId: action.id, usedPrivilege: false }
   }
 
+  await releaseReservation() // send failed/denied/timed out — give the budget back
   const status = result.failure === 'denied' ? 'denied' : result.failure === 'timeout' ? 'timeout' : 'error'
   await prisma.action.update({
     where: { id: action.id },
