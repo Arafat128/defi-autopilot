@@ -1,10 +1,37 @@
+# Dependencies
 node_modules/
+
+# Build / cache
 .next/
 dist/
+out/
+build/
+*.tsbuildinfo
+.turbo/
+
+# Secrets & local env (NEVER commit real credentials)
 .env
-.env.local
+.env.*
+!.env.example
+!.env*.example
+
+# Local runtime state
 data/*.db
 data/*.db-journal
+data/*.db-wal
+data/*.db-shm
 agent.pid
 *.log
+*.pid
+
+# OS / editor
 .DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Optional local overrides
+.waap-cli/
+session.json

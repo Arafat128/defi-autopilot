@@ -3,7 +3,7 @@
 All commands run in **PowerShell**, from the project folder:
 
 ```powershell
-cd "D:\Claude\Waap agent defi"
+cd path\to\this\repo
 ```
 
 ## Daily operation: starting everything
@@ -92,7 +92,7 @@ The worker auto-logs-in using `AGENT_EMAIL`/`AGENT_PASSWORD` from `.env` if the 
 | Balances show 0 / not updating | Check RPC URLs in `.env`; worker refreshes balances every ~5 min |
 | Rule never fires | Is it `active`? Is the worker running? Limit orders need the price to actually cross the target |
 | Changed `.env` but nothing changed | You must restart the worker after every `.env` edit |
-| `'waap-cli' is not recognized` | Open a FRESH PowerShell window (old windows have stale PATH). The worker itself auto-finds `waap-cli.cmd`; you can also pin it with `WAAP_CLI_PATH="C:\Users\User\AppData\Roaming\npm\waap-cli.cmd"` in `.env` |
+| `'waap-cli' is not recognized` | Open a FRESH PowerShell window (old windows have stale PATH). The worker itself auto-finds `waap-cli.cmd`; you can also pin it with `WAAP_CLI_PATH` to the full path of `waap-cli.cmd` in `.env` |
 | Want to wipe everything and start fresh | Stop worker, delete `data/autopilot.db`, run `npm run db:push` |
 
 ## Keep it running when you close the windows (optional, later)
