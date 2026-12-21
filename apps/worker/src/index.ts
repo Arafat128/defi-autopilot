@@ -1,10 +1,34 @@
-import "dotenv/config";
+import dotenv from "dotenv";
+import fs from "node:fs";
+import path from "node:path";
+
+// npm workspace scripts run with cwd = apps/worker, so also load the repo-root .env.
+// dotenv never overrides variables already set (real env or apps/worker/.env win).
+dotenv.config();
+dotenv.config({ path: path.resolve(path.dirname(process.argv[1] ?? process.cwd()), "../../../.env") });
+
 import { QMS_TESTNET_2 } from "@qms/core";
 import { loadWorkerConfig } from "./config.js";
 import { startHealthServer } from "./healthServer.js";
 import { RecurringKeeper } from "./keeper.js";
 
 async function main() {
+  // scripts/watchdog.sh checks <repo>/agent.pid to decide whether the worker is alive.
+  const pidFile = path.resolve(
+    process.cwd(),
+    process.cwd().endsWith(`${path.sep}apps${path.sep}worker`) ? "../.." : ".",
+    "agent.pid"
+  );
+  fs.writeFileSync(pidFile, String(process.pid));
+  const removePidFile = () => {
+    try {
+      if (fs.readFileSync(pidFile, "utf8").trim() === String(process.pid)) {
+        fs.unlinkSync(pidFile);
+      }
+    } catch {}
+  };
+  process.on("exit", removePidFile);
+
   const config = loadWorkerConfig();
   const keeper = new RecurringKeeper(config);
 

@@ -203,7 +203,10 @@ export class RecurringKeeper {
                 account: this.account,
                 chain: qmsTestnet2Chain,
               });
-              await this.publicClient.waitForTransactionReceipt({ hash });
+              const receipt = await this.publicClient.waitForTransactionReceipt({ hash });
+              if (receipt.status !== "success") {
+                throw new Error(`execute transaction reverted on-chain: ${hash}`);
+              }
               return hash;
             },
           });

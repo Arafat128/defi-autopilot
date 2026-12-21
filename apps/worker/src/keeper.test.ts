@@ -207,3 +207,66 @@ describe("processPlan", () => {
     assert.equal(rFlagged?.outcome, "skipped_flagged");
   });
 });
+
+
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { startHealthServer } from "./healthServer.js";
+
+describe("BH-14 worker & ops regressions", () => {
+  const repoRoot = path.resolve(process.cwd(), process.cwd().endsWith(`${path.sep}apps${path.sep}worker`) ? "../.." : ".");
+
+  it("BH14-03: treats reverted execute receipt as failure and increments backoff", async () => {
+    const tracker = new FailureTracker(3, 1_000, 10_000);
+    const res = await processPlan(makePlan({ planId: 99n, actionType: ActionType.RecurringSend }), {
+      dryRun: false,
+      nowMs: () => 1_700_000_000_000,
+      failureTracker: tracker,
+      getQuoteOut: async () => 0n,
+      simulateExecute: async () => 100_000_000n,
+      writeExecute: async () => {
+        throw new Error("execute transaction reverted on-chain: 0xdeadbeef");
+      },
+    });
+    assert.equal(res?.outcome, "failed");
+    assert.equal(tracker.getState(99n)?.consecutiveFailures, 1);
+  });
+
+  it("BH14-06: scripts/watchdog.sh is executable", () => {
+    const stat = fs.statSync(path.join(repoRoot, "scripts/watchdog.sh"));
+    assert.ok((stat.mode & 0o111) !== 0, "scripts/watchdog.sh must be executable");
+  });
+
+  it("BH14-07: startHealthServer handles EADDRINUSE without crashing the process", async () => {
+    const blocker = http.createServer();
+    await new Promise<void>((resolve) => blocker.listen(0, "127.0.0.1", () => resolve()));
+    const addr = blocker.address();
+    assert.ok(addr && typeof addr === "object");
+
+    const s = startHealthServer("127.0.0.1", addr.port, () => ({
+      ok: true,
+      network: "QMS Testnet 2",
+      chainId: 19480,
+      dryRun: true,
+      vaultAddress: null,
+      keeperAddress: null,
+      lastPollAt: null,
+      pollCount: 0,
+      flaggedPlanIds: [],
+      recentRuns: [],
+    }));
+
+    await new Promise((r) => setTimeout(r, 150));
+    s.close();
+    await new Promise<void>((resolve) => blocker.close(() => resolve()));
+  });
+
+  it("BH14-08: scripts/clean-errors.ts exits cleanly without missing DB import", () => {
+    const tsxBin = path.join(repoRoot, "node_modules/.bin/tsx");
+    const r = spawnSync(tsxBin, ["scripts/clean-errors.ts"], { cwd: repoRoot, encoding: "utf8", timeout: 15000 });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /nothing to do/i);
+  });
+});

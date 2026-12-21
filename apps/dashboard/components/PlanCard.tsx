@@ -108,7 +108,8 @@ export default function PlanCard({
           account: address,
           chain: qmsTestnet2Chain,
         })
-        await publicClient.waitForTransactionReceipt({ hash: approveTx })
+        const receipt = await publicClient.waitForTransactionReceipt({ hash: approveTx })
+        if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.')
       }
       const hash = await wc.writeContract({
         address: vaultAddress,
@@ -118,7 +119,8 @@ export default function PlanCard({
         account: address,
         chain: qmsTestnet2Chain,
       })
-      await publicClient.waitForTransactionReceipt({ hash })
+      const receipt = await publicClient.waitForTransactionReceipt({ hash })
+      if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.')
       setFundInput('')
       setShowFund(false)
       onToast(`Funded Plan #${plan.planId.toString()}.`)
@@ -137,7 +139,8 @@ export default function PlanCard({
         account: address,
         chain: qmsTestnet2Chain,
       })
-      await publicClient.waitForTransactionReceipt({ hash })
+      const receipt = await publicClient.waitForTransactionReceipt({ hash })
+      if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.')
       onToast(`Plan #${plan.planId.toString()} ${plan.status === PlanStatus.Active ? 'paused' : 'resumed'}.`)
     })
 
@@ -157,7 +160,8 @@ export default function PlanCard({
         account: address,
         chain: qmsTestnet2Chain,
       })
-      await publicClient.waitForTransactionReceipt({ hash })
+      const receipt = await publicClient.waitForTransactionReceipt({ hash })
+      if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.')
       onToast(`Withdrew full balance from Plan #${plan.planId.toString()}.`)
     })
 
@@ -173,7 +177,8 @@ export default function PlanCard({
         account: address,
         chain: qmsTestnet2Chain,
       })
-      await publicClient.waitForTransactionReceipt({ hash })
+      const receipt = await publicClient.waitForTransactionReceipt({ hash })
+      if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.')
       onToast(`Cancelled Plan #${plan.planId.toString()} and refunded remaining balance.`)
     })
 
@@ -189,6 +194,10 @@ export default function PlanCard({
           return
         }
         minAmountOutHint = computeMinAmountOut(expected, plan.maxSlippageBps)
+        if (minAmountOutHint <= 0n) {
+          onToast('Computed minimum output is zero; quote is too small.')
+          return
+        }
       }
       const hash = await wc.writeContract({
         address: vaultAddress,
@@ -198,7 +207,8 @@ export default function PlanCard({
         account: address,
         chain: qmsTestnet2Chain,
       })
-      await publicClient.waitForTransactionReceipt({ hash })
+      const receipt = await publicClient.waitForTransactionReceipt({ hash })
+      if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.')
       onToast(`Executed Plan #${plan.planId.toString()} on-chain.`)
     })
 

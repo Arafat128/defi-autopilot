@@ -49,6 +49,11 @@ export function startHealthServer(
     res.end(JSON.stringify({ ok: false, error: "Not Found" }));
   });
 
+  // A health-endpoint failure (e.g. EADDRINUSE) must not crash the keeper loop.
+  server.on("error", (err) => {
+    console.error(`[keeper] health endpoint failed on ${host}:${port}: ${(err as Error).message}`);
+  });
+
   server.listen(port, host, () => {
     console.log(`[keeper] health endpoint listening on http://${host}:${port}/health`);
   });

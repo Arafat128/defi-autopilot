@@ -75,6 +75,9 @@ contract RecurringVault is Ownable2Step, Pausable, ReentrancyGuard {
     mapping(uint256 => address[]) private _planSwapPaths;
     mapping(address => uint256[]) private _ownerPlanIds;
 
+    /// @dev Keepers trusted to quote off-chain and supply a pre-trade minAmountOutHint for DCA runs.
+    mapping(address => bool) public authorizedKeepers;
+
     error ZeroAddress();
     error TokenNotAllowlisted(address token);
     error InvalidAmount();
@@ -96,9 +99,12 @@ contract RecurringVault is Ownable2Step, Pausable, ReentrancyGuard {
     error InsufficientPlanBalance(uint256 planId, uint256 available, uint256 required);
     error DailyCapExceeded(uint256 planId, uint256 spentInDay, uint256 amountPerRun, uint256 dailyCap);
     error ZeroMinAmountOut();
+    error DcaExecutorNotAuthorized(uint256 planId, address caller);
+    error MissingMinAmountOutHint(uint256 planId);
     error SlippageExceeded(uint256 amountOut, uint256 minAmountOut);
 
     event TokenAllowlistUpdated(address indexed token, bool allowed);
+    event KeeperAuthorizationUpdated(address indexed keeper, bool authorized);
     event PlanCreated(
         uint256 indexed planId,
         address indexed owner,
@@ -153,6 +159,12 @@ contract RecurringVault is Ownable2Step, Pausable, ReentrancyGuard {
         if (token == address(0)) revert ZeroAddress();
         allowlistedTokens[token] = allowed;
         emit TokenAllowlistUpdated(token, allowed);
+    }
+
+    function setKeeperAuthorization(address keeper, bool authorized) external onlyOwner {
+        if (keeper == address(0)) revert ZeroAddress();
+        authorizedKeepers[keeper] = authorized;
+        emit KeeperAuthorizationUpdated(keeper, authorized);
     }
 
     function pause() external onlyOwner {
@@ -396,6 +408,13 @@ contract RecurringVault is Ownable2Step, Pausable, ReentrancyGuard {
         uint256 onChainMinOut = (expectedOut * (BPS_DENOMINATOR - plan.maxSlippageBps)) / BPS_DENOMINATOR;
         if (onChainMinOut == 0) revert ZeroMinAmountOut();
 
+        // The on-chain floor comes from the live spot quote, which any caller can move in the same
+        // block, and the caller chooses the hint. Only the plan owner or an authorized keeper may
+        // trigger a DCA run, and a keeper must supply a nonzero pre-trade hint.
+        if (msg.sender != plan.owner) {
+            if (!authorizedKeepers[msg.sender]) revert DcaExecutorNotAuthorized(planId, msg.sender);
+            if (minAmountOutHint == 0) revert MissingMinAmountOutHint(planId);
+        }
         uint256 effectiveMinOut = minAmountOutHint > onChainMinOut ? minAmountOutHint : onChainMinOut;
 
         IERC20 tokenIn = IERC20(plan.tokenIn);

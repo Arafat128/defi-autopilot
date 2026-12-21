@@ -192,7 +192,8 @@ export default function PlanBuilder({
             account: address,
             chain: qmsTestnet2Chain,
           })
-          await publicClient.waitForTransactionReceipt({ hash: approveHash })
+          const receipt = await publicClient.waitForTransactionReceipt({ hash: approveHash })
+          if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.')
         }
       }
 
@@ -222,7 +223,8 @@ export default function PlanBuilder({
         chain: qmsTestnet2Chain,
       })
 
-      await publicClient.waitForTransactionReceipt({ hash: createHash })
+      const receipt = await publicClient.waitForTransactionReceipt({ hash: createHash })
+      if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.')
       onToast('Recurring plan created and locked on-chain.')
       await onCreated()
     } catch (err) {

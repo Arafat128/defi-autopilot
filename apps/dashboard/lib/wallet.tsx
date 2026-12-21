@@ -70,6 +70,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
   const [providers, setProviders] = useState<DiscoveredProvider[]>([])
   const activeProviderRef = useRef<EIP1193Provider | null>(null)
+  const detachListenersRef = useRef<(() => void) | null>(null)
   const [providerName, setProviderName] = useState<string | null>(null)
   const [providerIsPq, setProviderIsPq] = useState(false)
   const [address, setAddress] = useState<`0x${string}` | null>(null)
@@ -223,16 +224,29 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         const emitter = provider as EIP1193Provider & {
           on?: (event: string, listener: (...args: unknown[]) => void) => void
         }
-        emitter.on?.('accountsChanged', (accs: unknown) => {
+        detachListenersRef.current?.()
+        const onAccountsChanged = (accs: unknown) => {
+          if (activeProviderRef.current !== provider) return
           const list = Array.isArray(accs) ? (accs as string[]) : []
           setAddress(list[0] ? (list[0] as `0x${string}`) : null)
-        })
-        emitter.on?.('chainChanged', (nextHex: unknown) => {
+        }
+        const onChainChanged = (nextHex: unknown) => {
+          if (activeProviderRef.current !== provider) return
           if (typeof nextHex === 'string') {
             const n = Number.parseInt(nextHex, 16)
             setChainId(Number.isFinite(n) ? n : null)
           }
-        })
+        }
+        emitter.on?.('accountsChanged', onAccountsChanged)
+        emitter.on?.('chainChanged', onChainChanged)
+        detachListenersRef.current = () => {
+          const removable = provider as EIP1193Provider & {
+            removeListener?: (event: string, listener: (...args: unknown[]) => void) => void
+          }
+          removable.removeListener?.('accountsChanged', onAccountsChanged)
+          removable.removeListener?.('chainChanged', onChainChanged)
+          detachListenersRef.current = null
+        }
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Wallet connection rejected'
         setError(msg)
@@ -245,6 +259,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
   const disconnect = useCallback(() => {
     activeProviderRef.current = null
+    detachListenersRef.current?.()
     setAddress(null)
     setChainId(null)
     setIsSmartAccount(false)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Watchdog for the Autopilot worker (official WaaP 24/7 pattern: PID file, not pgrep).
+# Watchdog for the QMS Recurring DeFi Agent keeper worker (PID file pattern).
 # Crontab: */5 * * * * /path/to/repo/scripts/watchdog.sh >> /path/to/repo/watchdog.log 2>&1
 set -u
 

@@ -1,96 +1,107 @@
-# DeFi Autopilot
+# QMS Recurring DeFi Agent
 
-Local-first DeFi agent on **human.tech WaaP (Wallet as a Protocol)**:
+A non-custodial recurring DeFi agent built for **QMS Testnet 2 (Chain ID 19480)** and designed around **post-quantum smart accounts (`PQAccountV2.2` / PQ Wallet v1.0.0)**.
 
-- **`apps/dashboard`** — Next.js dashboard with WaaP browser login. Creates rules, mints Privileges, edits policy. **Never executes transactions** — it only writes to the DB.
-- **`apps/worker`** — long-running Node loop that wraps `waap-cli`. Watches prices, evaluates rules, and executes via `waap-cli send-tx` (native Telegram approvals or Privilege tokens).
-- **`packages/core`** — Prisma (SQLite), shared config/types, the single `executeAction` pipeline, Uniswap v3 + LI.FI routing.
+## Why It Fits QMS Natively
 
-## How execution is secured (layers)
+Post-quantum LMS signatures in `PQAccountV2.2` use one-time leaves. Signing every scheduled swap directly would burn leaves rapidly. With `RecurringVault`:
 
-1. **App-level limits** (`packages/core/src/config.ts` → `APP_LIMITS`): per-tx USD max, daily tx count, contract/recipient whitelists.
-2. **Privileges**: scoped grants minted in the browser (`window.waap.requestPermissionToken`) — in-scope txs run instantly, no 2FA. Stored AES-256-GCM encrypted.
-3. **WaaP native approvals**: anything risky (e.g. over the daily limit) makes `waap-cli` block up to **5 minutes** waiting for your Approve/Deny in the official **t.me/waap_xyz_bot**. We never built a custom approval bot.
-4. **Dry run** (default ON): worker logs the full would-be `waap-cli` command instead of running it.
+1. **Sign once:** Connect your **PQ Wallet (`v1.0.0`)** (or a standard EOA) in the dashboard to fund a plan and lock its schedule, spend caps, and slippage rules on-chain.
+2. **Non-custodial execution:** An authorized keeper (for DCA swaps) or any caller (for recurring sends) triggers `execute(planId, minAmountOutHint)` using a low-balance gas wallet. Keepers never hold user funds and cannot alter tokens, amounts, or recipients.
+3. **On-chain guardrails:** `RecurringVault` enforces due-time, advances `nextRunAt` atomically (no double-execution), validates Qwap quotes against `maxSlippageBps` and the keeper's nonzero pre-trade `minAmountOutHint`, enforces daily spend caps and max runs/expiry, and always allows the plan owner to `withdrawPlan()` or `cancelPlan()` even while paused.
 
-## One-time setup
+## Verified QMS Testnet 2 Contracts
 
-```bash
-# 1. Install the agent CLI
-npm i -g @human.tech/waap-cli@latest
+Pinned in [`config/qms-testnet2.json`](config/qms-testnet2.json):
 
-# 2. Create the agent account (new accounts start with 2FA disabled)
-waap-cli signup --email "you+autopilot@gmail.com" --password "..." --name "Autopilot"
+| Component | Address |
+| --- | --- |
+| **Qwap Router** | `0x59Ca63b6C1e0B42377edB27d93AA9c1a211f1cb1` |
+| **Qwap Factory** | `0x2654735749D263ae355565a448d75c7D4184646b` |
+| **WQMS** | `0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34` |
+| **USDC** | `0xDd4D61DF875cc613E1372c78827a5F4C2741bf11` |
+| **USDT** | `0x5D1386fC130143F92511bC2D18124D3E414ed429` |
+| **WETH** | `0x43D7c8434A5290a32C8725224870ad6f85132a31` |
+| **WBTC** | `0x5eBfE302200a5b22E182a5C0D10444Fe44b2A678` |
+| **PQAccountV2Factory** | `0xc0e3F666039E461f96C4a0A7145E2143f267ed21` |
+| **EntryPoint v0.7** | `0x0000000071727De22E5E9d8BAf0edAc6f37da032` |
 
-# 3. Native approvals: open t.me/waap_xyz_bot → Start → note your Telegram user ID
-waap-cli 2fa enable --telegram YOUR_TELEGRAM_USER_ID
+- **RPC:** `https://rpc.testnet.qms.finance`
+- **Explorer:** `https://testnet.qmsscan.io`
 
-# 4. Baseline policy
-waap-cli policy set --daily-spend-limit 50
+## Repository Layout
 
-# 5. Default chain (Sepolia)
-waap-cli chain set --chain evm:11155111 --rpc YOUR_SEPOLIA_RPC_URL
+```
+qms-recurring-agent/
+├── contracts/          # Foundry project: RecurringVault.sol, deploy script, unit + MEV regression tests
+├── packages/core/      # Shared compiled ABIs (RECURRING_VAULT_ABI, ERC20_ABI, QWAP_ROUTER_ABI) & Testnet 2 config
+├── apps/worker/        # viem keeper worker: polls due plans, quotes Qwap, backoff + /health endpoint
+├── apps/dashboard/     # Next.js liquid-glass UI: PQ Wallet (EIP-6963) + EOA, plan builder, live event feed
+├── config/             # Pinned QMS Testnet 2 addresses
+└── scripts/            # Watchdog script for 24/7 keeper supervision
 ```
 
-Also get:
-- **Sepolia ETH** from a faucet (e.g. sepoliafaucet.com, Alchemy/Infura faucets) sent to the agent's EVM address (`waap-cli whoami`). Base Sepolia faucet for chain 84532.
-- **RPC URLs**: free Alchemy or Infura keys for Sepolia + Base Sepolia. Always set them — auto-resolved public RPCs are unreliable.
-- **LI.FI API key** (free, li.fi) for mainnet-ready swap/bridge routing.
+## Quick Start
 
-## Install & run
-
+### 1. Install Dependencies
 ```bash
-npm install                 # installs all workspaces + generates Prisma client
-copy .env.example .env      # then fill in values (PRIVILEGE_ENC_KEY: any long random string)
-npm run db:push             # creates data/autopilot.db
+npm install
+```
 
-# Terminal 1 — dashboard at http://localhost:3000
-npm run dev
+### 2. Run Smart Contract Tests (Foundry)
+```bash
+cd contracts
+forge build
+forge test -vv
+```
 
-# Terminal 2 — agent worker
+### 3. Deploy `RecurringVault` to QMS Testnet 2
+Dry-run first (no broadcast):
+```bash
+cd contracts
+forge script script/DeployRecurringVault.s.sol --rpc-url https://rpc.testnet.qms.finance
+```
+
+Broadcast with your deployer key (optionally set `INITIAL_KEEPER` to authorize your keeper EOA for DCA swaps):
+```bash
+cd contracts
+INITIAL_KEEPER=0xYourKeeperAddress \
+forge script script/DeployRecurringVault.s.sol \
+  --rpc-url https://rpc.testnet.qms.finance \
+  --broadcast \
+  --private-key "$DEPLOYER_PRIVATE_KEY"
+```
+
+### 4. Configure Environment
+```bash
+cp .env.example .env
+# Set RECURRING_VAULT_ADDRESS and NEXT_PUBLIC_RECURRING_VAULT_ADDRESS
+# Keep DRY_RUN=true for initial verification; set DRY_RUN=false + KEEPER_PRIVATE_KEY for live runs
+```
+
+### 5. Run Keeper Worker & Dashboard
+```bash
+# Terminal 1: Keeper worker (health endpoint at http://127.0.0.1:4010/health)
 npm run worker
+
+# Terminal 2: Next.js dashboard (http://localhost:3000)
+npm run dev
 ```
 
-Worker startup sequence: writes `agent.pid` → `waap-cli whoami` (auto-`login` with `AGENT_EMAIL`/`AGENT_PASSWORD` on failure) → syncs policy/balances → **60s cooldown** → loop every 30s.
-
-## Testing each rule type (in dry-run, the default)
-
-Log into the dashboard with WaaP, then on the **Rules** page:
-
-1. **Instant**: `Instant + Send + 0.001 ETH` to any address → within ~30s the Overview feed shows a `dry_run` action with the full `waap-cli send-tx ...` command it *would* run.
-2. **Limit order**: `Limit order + Swap ETH→USDC` with a target the price has already crossed (e.g. "ETH above $1") → fires on the next loop, logs `WOULD EXECUTE`.
-3. **Scheduled**: cron `*/2 * * * *` (every 2 min) + Send → fires every 2 minutes as `dry_run`; the form shows a human-readable preview.
-4. **Bridge**: stays stubbed as `dry_run` on testnets (LI.FI testnet coverage is limited); the mainnet-ready module is `packages/core/src/routing/lifi.ts`.
-
-## Going live (after you've verified the dry-run logs)
-
-1. Set `DRY_RUN=false` in `.env`, restart the worker.
-2. Start small: an Instant **Send** of 0.001 ETH on Sepolia. If it's within policy, it executes and the tx hash appears in the feed.
-3. **Verify native approvals**: queue a send that exceeds your daily spend limit → within seconds you get an Approve/Deny in t.me/waap_xyz_bot. Deny it → action shows `denied`. Ignore it for 5 min → `timeout`.
-4. **Swaps**: Uniswap v3 on Sepolia (router/token addresses in `packages/core/src/config.ts`; `amountOutMinimum=0` is testnet-only). ERC-20 inputs get an automatic `approve` first.
-5. **Privileges**: on the Privileges page, mint a grant (e.g. $25 / 24h / router+recipient addresses) → approve the WaaP modal once → in-scope worker txs now run instantly with `--permission-token`, no Telegram prompt. On expiry/cap-exceeded the worker falls back to the normal approval path and notifies you.
-
-App-level ceilings live in `APP_LIMITS` (`packages/core/src/config.ts`) — default $25/tx, 20 tx/day.
-
-## Optional: Telegram notifications (separate from approvals)
-
-Create a bot with @BotFather, set `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` in `.env`. The worker messages you on rule triggers, executions, denials, and errors.
-
-## 24/7 deployment (later)
-
-- **Watchdog**: `scripts/watchdog.sh` (PID-file pattern) + crontab:
-  `*/5 * * * * /path/to/repo/scripts/watchdog.sh >> /path/to/repo/watchdog.log 2>&1`
-- **Docker**: `docker compose up -d` — persists the waap-cli session in the `waap-session` volume (`/root/.waap-cli`) and the SQLite DB in `./data`. Run `docker compose exec agent waap-cli login ...` once if the session volume is fresh.
-- Dashboard → Vercel (point `DATABASE_URL` at Postgres; the Prisma schema is portable), worker → any $5 VPS.
-
-## Repo map
-
+### 6. Verification Commands
+```bash
+npm run typecheck
+npm run test:worker
+npm run build
+npm run test:contracts
 ```
-apps/dashboard           Next.js + Tailwind + @human.tech/waap-sdk (login, rules, privileges, settings)
-apps/worker              loop: prices (CoinGecko) → rules → executeAction; PID file + cooldown
-packages/core/prisma     schema: User, Rule, Privilege, Action, Setting (SQLite)
-packages/core/src        config (chains/tokens/APP_LIMITS), waapCli wrapper, executeAction,
-                         routing/uniswap.ts (Sepolia demo), routing/lifi.ts (mainnet-ready)
-scripts/watchdog.sh      cron watchdog
-Dockerfile, docker-compose.yml
-```
+
+## Security Model
+
+- **DCA sandwich defense:** DCA `execute()` requires `msg.sender` to be either the plan owner or an owner-authorized keeper (`authorizedKeepers`), and keepers must supply a nonzero pre-trade `minAmountOutHint` computed from an off-chain Qwap quote. Recurring sends remain permissionless.
+- **Unconditional user exit:** `withdrawPlan()` and `cancelPlan()` are callable only by `plan.owner` and succeed even if the plan or vault is paused.
+- **Reentrancy & token safety:** Uses OpenZeppelin `ReentrancyGuard`, `Ownable2Step`, `Pausable`, and `SafeERC20` (`forceApprove` with post-swap reset to 0), plus balance-delta accounting for fee-on-transfer tokens.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

@@ -16,10 +16,6 @@ build/
 !.env*.example
 
 # Local runtime state
-data/*.db
-data/*.db-journal
-data/*.db-wal
-data/*.db-shm
 agent.pid
 *.log
 *.pid
@@ -31,10 +27,6 @@ Thumbs.db
 .vscode/
 *.swp
 *~
-
-# Optional local overrides
-.waap-cli/
-session.json
 
 # Foundry artifacts
 contracts/out/

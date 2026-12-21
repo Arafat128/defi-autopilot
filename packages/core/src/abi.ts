@@ -103,6 +103,25 @@ export const RECURRING_VAULT_ABI = [
   },
   {
     "type": "function",
+    "name": "authorizedKeepers",
+    "inputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "cancelPlan",
     "inputs": [
       {
@@ -512,6 +531,24 @@ export const RECURRING_VAULT_ABI = [
   },
   {
     "type": "function",
+    "name": "setKeeperAuthorization",
+    "inputs": [
+      {
+        "name": "keeper",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "authorized",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "setTokenAllowlist",
     "inputs": [
       {
@@ -578,6 +615,25 @@ export const RECURRING_VAULT_ABI = [
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "event",
+    "name": "KeeperAuthorizationUpdated",
+    "inputs": [
+      {
+        "name": "keeper",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "authorized",
+        "type": "bool",
+        "indexed": false,
+        "internalType": "bool"
+      }
+    ],
+    "anonymous": false
   },
   {
     "type": "event",
@@ -961,6 +1017,22 @@ export const RECURRING_VAULT_ABI = [
   },
   {
     "type": "error",
+    "name": "DcaExecutorNotAuthorized",
+    "inputs": [
+      {
+        "name": "planId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "caller",
+        "type": "address",
+        "internalType": "address"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "EnforcedPause",
     "inputs": []
   },
@@ -1070,6 +1142,17 @@ export const RECURRING_VAULT_ABI = [
       },
       {
         "name": "maxRuns",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "MissingMinAmountOutHint",
+    "inputs": [
+      {
+        "name": "planId",
         "type": "uint256",
         "internalType": "uint256"
       }

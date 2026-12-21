@@ -1,15 +1,31 @@
-# DeFi Autopilot
+# CLAUDE.md — QMS Recurring DeFi Agent
 
-npm-workspaces monorepo: `apps/dashboard` (Next.js + WaaP SDK), `apps/worker` (waap-cli wrapper loop), `packages/core` (Prisma SQLite + executeAction). See README.md for setup.
+## Overview
 
-- Every transaction goes through `packages/core/src/executeAction.ts` — never call `waap-cli send-tx` from anywhere else.
-- The dashboard must never execute transactions; it only writes rules/requests to the DB.
-- `DRY_RUN=true` (default) logs would-be commands instead of executing.
+Non-custodial recurring DeFi agent (DCA swaps via Qwap + recurring ERC-20 sends) on **QMS Testnet 2 (Chain ID 19480)** with native **PQ Wallet (`PQAccountV2.2` / EIP-6963)** and EOA support.
 
-## WaaP Wallet
-This project has a WaaP wallet available via `waap-cli`. The agent can:
-- Check wallet address: `waap-cli whoami --json`
-- Sign messages: `waap-cli sign-message --message 0x<hex> --json`
-- Send transactions: `waap-cli send-tx --to <addr> --value <amt> --chain <chain> --json`
-- Check policy: `waap-cli policy get --json`
-Always pass `--json` for machine-readable output. Never read `~/.waap-cli/session.json` directly. If a tx requires approval, the CLI blocks up to 5 min waiting for the user's Telegram approval.
+## Workspaces & Key Paths
+
+- `contracts/` — Foundry project (`RecurringVault.sol`, `DeployRecurringVault.s.sol`, `RecurringVault.t.sol`, `RecurringVaultSandwich.t.sol`).
+- `packages/core/` — Shared TypeScript package (`@qms/core`) exporting `RECURRING_VAULT_ABI`, `ERC20_ABI`, `QWAP_ROUTER_ABI`, `QMS_TESTNET_2`, and Qwap route helpers.
+- `apps/worker/` — `viem` keeper worker (`@qms/worker`), exponential backoff, dry-run mode, PID file (`agent.pid`), and `/health` HTTP server.
+- `apps/dashboard/` — Next.js App Router dashboard (`@qms/dashboard`) with PQ Wallet + EOA wallet provider, plan builder, plan cards, and live `testnet.qmsscan.io` activity feed.
+- `config/qms-testnet2.json` — Pinned QMS Testnet 2 contract and token addresses.
+
+## Common Commands
+
+```bash
+npm run test:contracts   # cd contracts && forge test
+npm run typecheck        # Type-check @qms/core, @qms/worker, @qms/dashboard
+npm run test:worker      # Run worker unit tests
+npm run build            # Build Next.js dashboard
+npm run worker           # Start keeper worker (loads root .env; DRY_RUN=true by default)
+npm run dev              # Start Next.js dashboard in dev mode
+```
+
+## Conventions
+
+- Whenever `contracts/src/RecurringVault.sol` changes, run `forge build --force` and re-export `RECURRING_VAULT_ABI` into `packages/core/src/abi.ts`.
+- Always check `receipt.status === "success"` after `waitForTransactionReceipt` in both the worker and the dashboard.
+- Keep DCA execution guarded by `authorizedKeepers` (or `plan.owner`) with a nonzero `minAmountOutHint`; keep recurring sends permissionless.
+- Never commit secrets, `.env`, or local machine paths.

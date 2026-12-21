@@ -141,7 +141,7 @@ contract MockQwapRouter is IQwapRouter {
 
         if (reenterExecute) {
             reenterExecute = false;
-            reenterVault.execute(reenterPlanId, 0);
+            reenterVault.execute(reenterPlanId, 1);
         }
 
         IERC20(path[0]).transferFrom(msg.sender, address(this), amountIn);
@@ -215,6 +215,8 @@ contract RecurringVaultTest is Test {
         allowlist[2] = address(weth);
 
         vault = new RecurringVault(admin, address(router), allowlist);
+        vm.prank(admin);
+        vault.setKeeperAuthorization(keeper, true);
         pqAccount = new MockPQAccount();
 
         usdc.mint(alice, 10_000e6);
@@ -276,7 +278,7 @@ contract RecurringVaultTest is Test {
         uint256 aliceWqmsBefore = wqms.balanceOf(alice);
 
         vm.prank(keeper);
-        uint256 amountOut = vault.execute(planId, 0);
+        uint256 amountOut = vault.execute(planId, 1);
 
         // 100 USDC -> 200 WQMS
         assertEq(amountOut, 200e18);
@@ -312,7 +314,7 @@ contract RecurringVaultTest is Test {
         assertEq(storedPath[2], address(weth));
 
         vm.prank(keeper);
-        uint256 amountOut = vault.execute(planId, 0);
+        uint256 amountOut = vault.execute(planId, 1);
 
         // 100 USDC -> 200 WQMS -> 0.04 WETH (4e16)
         assertEq(amountOut, 4e16);
@@ -352,7 +354,7 @@ contract RecurringVaultTest is Test {
 
         // Permissionless keeper executes while PQAccount burns 0 LMS leaves
         vm.prank(keeper);
-        uint256 out = vault.execute(planId, 0);
+        uint256 out = vault.execute(planId, 1);
         assertEq(out, 200e18);
         assertEq(wqms.balanceOf(address(pqAccount)), 200e18);
 
@@ -419,30 +421,30 @@ contract RecurringVaultTest is Test {
         vm.stopPrank();
 
         vm.prank(keeper);
-        vault.execute(planId, 0);
+        vault.execute(planId, 1);
 
         uint256 expectedNext = block.timestamp + 300;
 
         // Same block revert
         vm.prank(keeper);
         vm.expectRevert(abi.encodeWithSelector(RecurringVault.PlanNotDue.selector, planId, expectedNext, block.timestamp));
-        vault.execute(planId, 0);
+        vault.execute(planId, 1);
 
         // 299 seconds later still reverts
         skip(299);
         vm.prank(keeper);
         vm.expectRevert(abi.encodeWithSelector(RecurringVault.PlanNotDue.selector, planId, expectedNext, block.timestamp));
-        vault.execute(planId, 0);
+        vault.execute(planId, 1);
 
         // Long downtime (10 intervals late): executes ONCE and advances strictly to block.timestamp + interval
         skip(3001);
         vm.prank(keeper);
-        vault.execute(planId, 0);
+        vault.execute(planId, 1);
 
         uint256 newNext = block.timestamp + 300;
         vm.prank(keeper);
         vm.expectRevert(abi.encodeWithSelector(RecurringVault.PlanNotDue.selector, planId, newNext, block.timestamp));
-        vault.execute(planId, 0);
+        vault.execute(planId, 1);
     }
 
     function test_SlippageReverts_OnChainFloorAndKeeperHint() public {
@@ -452,17 +454,17 @@ contract RecurringVaultTest is Test {
         uint256 planId = vault.createPlan(_defaultDcaParams(100e6, 500e6));
         vm.stopPrank();
 
-        // Case 1: Router delivers 98% (196 WQMS < 198 WQMS) => reverts even if keeper passes hint=0
+        // Case 1: Router delivers 98% (196 WQMS < 198 WQMS) => reverts even if keeper passes low hint=1
         router.setActualOutputBps(9800);
         vm.prank(keeper);
         vm.expectRevert(bytes("INSUFFICIENT_OUTPUT_AMOUNT"));
-        vault.execute(planId, 0);
+        vault.execute(planId, 1);
 
         // Case 2: Defense-in-depth check in vault even if router skipped minOut check
         router.setSkipRouterMinOutCheck(true);
         vm.prank(keeper);
         vm.expectRevert(abi.encodeWithSelector(RecurringVault.SlippageExceeded.selector, 196e18, 198e18));
-        vault.execute(planId, 0);
+        vault.execute(planId, 1);
 
         // Case 3: Router delivers 99.5% (199 WQMS >= 198), but keeper passes stricter hint = 199.5 WQMS
         router.setActualOutputBps(9950);
@@ -473,7 +475,7 @@ contract RecurringVaultTest is Test {
         // Case 4: Within slippage floor (199 WQMS >= 198 WQMS) succeeds
         router.setSkipRouterMinOutCheck(false);
         vm.prank(keeper);
-        uint256 out = vault.execute(planId, 0);
+        uint256 out = vault.execute(planId, 198e18);
         assertEq(out, 199e18);
     }
 
@@ -581,7 +583,7 @@ contract RecurringVaultTest is Test {
         router.armReenterExecute(vault, planId);
         vm.prank(keeper);
         vm.expectRevert(ReentrancyGuard.ReentrancyGuardReentrantCall.selector);
-        vault.execute(planId, 0);
+        vault.execute(planId, 1);
 
         // 2. Reentrancy into withdrawPlan() via malicious ERC20
         ReentrantERC20 badToken = new ReentrantERC20();
@@ -724,7 +726,7 @@ contract RecurringVaultTest is Test {
 
         vm.prank(keeper);
         vm.expectRevert(RecurringVault.ZeroMinAmountOut.selector);
-        vault.execute(planId, 0);
+        vault.execute(planId, 1);
     }
 
     function test_PauseAndResume_BlocksExecutionWhilePausedAndResetsStaleNextRun() public {
@@ -753,5 +755,68 @@ contract RecurringVaultTest is Test {
         vm.prank(keeper);
         vault.execute(planId, 0);
         assertEq(vault.getPlan(planId).runsCompleted, 1);
+    }
+
+    // -------------------------------------------------------------------------
+    // BH14-01: DCA Keeper Authorization & Nonzero Hint Guard
+    // -------------------------------------------------------------------------
+
+    function test_DcaExecute_RevertsForUnauthorizedCaller() public {
+        vm.startPrank(alice);
+        usdc.approve(address(vault), 200e6);
+        uint256 planId = vault.createPlan(_defaultDcaParams(100e6, 200e6));
+        vm.stopPrank();
+
+        vm.prank(stranger);
+        vm.expectRevert(abi.encodeWithSelector(RecurringVault.DcaExecutorNotAuthorized.selector, planId, stranger));
+        vault.execute(planId, 198e18);
+    }
+
+    function test_DcaExecute_RevertsWhenAuthorizedKeeperPassesZeroHint() public {
+        vm.startPrank(alice);
+        usdc.approve(address(vault), 200e6);
+        uint256 planId = vault.createPlan(_defaultDcaParams(100e6, 200e6));
+        vm.stopPrank();
+
+        vm.prank(keeper);
+        vm.expectRevert(abi.encodeWithSelector(RecurringVault.MissingMinAmountOutHint.selector, planId));
+        vault.execute(planId, 0);
+    }
+
+    function test_DcaExecute_AllowsPlanOwnerDirectlyWithOrWithoutHint() public {
+        vm.startPrank(alice);
+        usdc.approve(address(vault), 200e6);
+        uint256 planId = vault.createPlan(_defaultDcaParams(100e6, 200e6));
+        uint256 out = vault.execute(planId, 0);
+        vm.stopPrank();
+
+        assertEq(out, 200e18);
+        assertEq(vault.getPlan(planId).runsCompleted, 1);
+    }
+
+    function test_SetKeeperAuthorization_OnlyOwnerAndRejectsZeroAddress() public {
+        vm.prank(stranger);
+        vm.expectRevert();
+        vault.setKeeperAuthorization(stranger, true);
+
+        vm.prank(admin);
+        vm.expectRevert(RecurringVault.ZeroAddress.selector);
+        vault.setKeeperAuthorization(address(0), true);
+
+        vm.prank(admin);
+        vault.setKeeperAuthorization(keeper, false);
+        assertFalse(vault.authorizedKeepers(keeper));
+    }
+
+    function test_RecurringSend_RemainsPermissionlessWithZeroHint() public {
+        vm.startPrank(alice);
+        usdc.approve(address(vault), 200e6);
+        uint256 planId = vault.createPlan(_defaultSendParams(100e6, 200e6));
+        vm.stopPrank();
+
+        vm.prank(stranger);
+        uint256 sent = vault.execute(planId, 0);
+        assertEq(sent, 100e6);
+        assertEq(usdc.balanceOf(bob), 100e6);
     }
 }

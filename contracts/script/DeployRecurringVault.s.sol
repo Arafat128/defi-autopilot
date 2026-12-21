@@ -16,6 +16,7 @@ contract DeployRecurringVault is Script {
     function run() external returns (RecurringVault vault) {
         address initialOwner = vm.envOr("VAULT_OWNER", msg.sender);
         address router = vm.envOr("QWAP_ROUTER", QWAP_ROUTER);
+        address initialKeeper = vm.envOr("INITIAL_KEEPER", address(0));
 
         address[] memory allowlist = new address[](5);
         allowlist[0] = WQMS;
@@ -26,11 +27,20 @@ contract DeployRecurringVault is Script {
 
         vm.startBroadcast();
         vault = new RecurringVault(initialOwner, router, allowlist);
+        if (initialKeeper != address(0) && initialOwner == msg.sender) {
+            vault.setKeeperAuthorization(initialKeeper, true);
+        }
         vm.stopBroadcast();
 
         console2.log("RecurringVault deployed at:", address(vault));
         console2.log("Owner:", initialOwner);
         console2.log("QwapRouter:", router);
         console2.log("WQMS:", vault.wqms());
+        if (initialKeeper != address(0)) {
+            console2.log("Initial authorized keeper:", initialKeeper);
+            if (initialOwner != msg.sender) {
+                console2.log("NOTE: VAULT_OWNER != deployer; call setKeeperAuthorization from VAULT_OWNER.");
+            }
+        }
     }
 }
