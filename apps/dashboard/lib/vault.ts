@@ -15,7 +15,10 @@ import {
 
 export function getConfiguredVaultAddress(): `0x${string}` | null {
   const raw = process.env.NEXT_PUBLIC_RECURRING_VAULT_ADDRESS?.trim() || ''
-  return raw && isAddress(raw) ? (raw as `0x${string}`) : null
+  if (raw) {
+    return isAddress(raw) ? (raw as `0x${string}`) : null
+  }
+  return QMS_TESTNET_2.contracts.recurringVault
 }
 
 export function getKeeperHealthUrl(): string {

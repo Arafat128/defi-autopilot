@@ -15,7 +15,7 @@
     "pqAccountV2Factory": "0xc0e3F6e65979466694C74e10A09019a3279ded21",
     "qwapRouter": "0x59Ca63b6C1e0B42377edB27d93AA9c1a211f1cb1",
     "qwapFactory": "0x2654735749D263ae355565a448d75c7D4184646b",
-    "recurringVault": null
+    "recurringVault": "0xB03A8E2d5F82Bd5582846028B62Eb8b5770EFEAf"
   },
   "tokens": {
     "WQMS": {

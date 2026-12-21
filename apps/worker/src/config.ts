@@ -31,7 +31,11 @@ function parseBool(raw: string | undefined, fallback: boolean): boolean {
 
 export function loadWorkerConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
   const rawVault = env.RECURRING_VAULT_ADDRESS?.trim() || "";
-  const vaultAddress = rawVault && isAddress(rawVault) ? (rawVault as `0x${string}`) : null;
+  const vaultAddress = rawVault
+    ? isAddress(rawVault)
+      ? (rawVault as `0x${string}`)
+      : null
+    : QMS_TESTNET_2.contracts.recurringVault;
 
   const dryRun = parseBool(env.DRY_RUN, true);
   const rawKey = env.KEEPER_PRIVATE_KEY?.trim() || "";
