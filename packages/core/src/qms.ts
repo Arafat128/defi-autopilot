@@ -1,3 +1,5 @@
+import { defineChain } from "viem";
+
 export interface QmsTokenInfo {
   readonly address: `0x${string}`;
   readonly symbol: string;
@@ -58,3 +60,51 @@ export const QMS_TESTNET_2 = {
 } as const;
 
 export const QMS_ALLOWLISTED_TOKENS: readonly QmsTokenInfo[] = Object.values(QMS_TESTNET_2.tokens);
+
+export const qmsTestnet2Chain = defineChain({
+  id: QMS_TESTNET_2.chainId,
+  name: QMS_TESTNET_2.network,
+  nativeCurrency: QMS_TESTNET_2.nativeCurrency,
+  rpcUrls: {
+    default: { http: [QMS_TESTNET_2.rpcUrl] },
+  },
+  blockExplorers: {
+    default: { name: "QMS Scan", url: QMS_TESTNET_2.explorerUrl },
+  },
+  testnet: true,
+});
+
+export function getTokenByAddress(address: string | undefined | null): QmsTokenInfo | undefined {
+  if (!address) return undefined;
+  const lower = address.toLowerCase();
+  return QMS_ALLOWLISTED_TOKENS.find((t) => t.address.toLowerCase() === lower);
+}
+
+export function getTokenBySymbol(symbol: string): QmsTokenInfo | undefined {
+  const upper = symbol.toUpperCase();
+  return QMS_ALLOWLISTED_TOKENS.find((t) => t.symbol.toUpperCase() === upper);
+}
+
+/**
+ * Builds the default Qwap swap path:
+ * - Direct [tokenIn, tokenOut] if either side is WQMS
+ * - 2-hop [tokenIn, WQMS, tokenOut] otherwise (since Qwap liquidity anchors on WQMS pairs)
+ */
+export function buildDefaultSwapPath(
+  tokenIn: `0x${string}`,
+  tokenOut: `0x${string}`
+): `0x${string}`[] {
+  const wqms = QMS_TESTNET_2.tokens.WQMS.address;
+  if (tokenIn.toLowerCase() === wqms.toLowerCase() || tokenOut.toLowerCase() === wqms.toLowerCase()) {
+    return [tokenIn, tokenOut];
+  }
+  return [tokenIn, wqms, tokenOut];
+}
+
+export function explorerTxUrl(txHash: string): string {
+  return `${QMS_TESTNET_2.explorerUrl}/tx/${txHash}`;
+}
+
+export function explorerAddressUrl(address: string): string {
+  return `${QMS_TESTNET_2.explorerUrl}/address/${address}`;
+}

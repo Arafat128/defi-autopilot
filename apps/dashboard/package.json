@@ -1,6 +1,6 @@
 {
-  "name": "@autopilot/dashboard",
-  "version": "0.1.0",
+  "name": "@qms/dashboard",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
@@ -9,13 +9,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@autopilot/core": "*",
-    "@human.tech/waap-sdk": "^2.0.0",
+    "@qms/core": "*",
     "framer-motion": "^12.40.0",
     "lucide-react": "^1.17.0",
     "next": "^14.2.15",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "viem": "^2.21.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

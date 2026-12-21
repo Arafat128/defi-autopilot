@@ -1,0 +1,232 @@
+import {
+  createPublicClient,
+  createWalletClient,
+  http,
+  type Account,
+  type PublicClient,
+  type WalletClient,
+} from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import {
+  ActionType,
+  PlanStatus,
+  QMS_TESTNET_2,
+  QWAP_ROUTER_ABI,
+  RECURRING_VAULT_ABI,
+  qmsTestnet2Chain,
+  type KeeperHealthResponse,
+  type KeeperRunRecord,
+  type OnChainPlan,
+} from "@qms/core";
+import type { WorkerConfig } from "./config.js";
+import { FailureTracker, formatErrorMessage, processPlan } from "./logic.js";
+
+const MAX_RECENT_RUNS = 50;
+
+export class RecurringKeeper {
+  private readonly publicClient: PublicClient;
+  private readonly walletClient: WalletClient | null;
+  private readonly account: Account | null;
+  private readonly failureTracker: FailureTracker;
+  private readonly recentRuns: KeeperRunRecord[] = [];
+  private lastPollAt: string | null = null;
+  private pollCount = 0;
+  private polling = false;
+
+  constructor(private readonly config: WorkerConfig) {
+    this.publicClient = createPublicClient({
+      chain: qmsTestnet2Chain,
+      transport: http(config.rpcUrl),
+    });
+
+    if (config.keeperPrivateKey) {
+      this.account = privateKeyToAccount(config.keeperPrivateKey);
+      this.walletClient = createWalletClient({
+        account: this.account,
+        chain: qmsTestnet2Chain,
+        transport: http(config.rpcUrl),
+      });
+    } else {
+      this.account = null;
+      this.walletClient = null;
+    }
+
+    this.failureTracker = new FailureTracker(
+      config.maxConsecutiveFailures,
+      config.baseBackoffMs,
+      config.maxBackoffMs
+    );
+  }
+
+  getKeeperAddress(): `0x${string}` | null {
+    return this.account ? this.account.address : null;
+  }
+
+  getHealth(): KeeperHealthResponse {
+    return {
+      ok: true,
+      network: QMS_TESTNET_2.network,
+      chainId: QMS_TESTNET_2.chainId,
+      vaultAddress: this.config.vaultAddress,
+      dryRun: this.config.dryRun,
+      keeperAddress: this.getKeeperAddress(),
+      lastPollAt: this.lastPollAt,
+      pollCount: this.pollCount,
+      flaggedPlanIds: this.failureTracker.getFlaggedPlanIds(),
+      recentRuns: [...this.recentRuns],
+    };
+  }
+
+  private pushRun(record: KeeperRunRecord): void {
+    this.recentRuns.unshift(record);
+    if (this.recentRuns.length > MAX_RECENT_RUNS) {
+      this.recentRuns.length = MAX_RECENT_RUNS;
+    }
+  }
+
+  private async fetchPlan(vaultAddress: `0x${string}`, planId: bigint): Promise<OnChainPlan> {
+    const [rawPlan, isDue] = await Promise.all([
+      this.publicClient.readContract({
+        address: vaultAddress,
+        abi: RECURRING_VAULT_ABI,
+        functionName: "getPlan",
+        args: [planId],
+      }),
+      this.publicClient.readContract({
+        address: vaultAddress,
+        abi: RECURRING_VAULT_ABI,
+        functionName: "isPlanDue",
+        args: [planId],
+      }),
+    ]);
+
+    const actionType = Number(rawPlan.actionType) as ActionType;
+    let swapPath: `0x${string}`[] = [];
+    if (actionType === ActionType.DcaSwap) {
+      const path = await this.publicClient.readContract({
+        address: vaultAddress,
+        abi: RECURRING_VAULT_ABI,
+        functionName: "getPlanSwapPath",
+        args: [planId],
+      });
+      swapPath = [...path];
+    }
+
+    return {
+      planId,
+      owner: rawPlan.owner,
+      actionType,
+      status: Number(rawPlan.status) as PlanStatus,
+      tokenIn: rawPlan.tokenIn,
+      tokenOut: rawPlan.tokenOut,
+      recipient: rawPlan.recipient,
+      amountPerRun: rawPlan.amountPerRun,
+      intervalSeconds: rawPlan.intervalSeconds,
+      nextRunAt: rawPlan.nextRunAt,
+      maxRuns: rawPlan.maxRuns,
+      runsCompleted: rawPlan.runsCompleted,
+      expiresAt: rawPlan.expiresAt,
+      maxSlippageBps: Number(rawPlan.maxSlippageBps),
+      dailyCap: rawPlan.dailyCap,
+      dayWindowStart: rawPlan.dayWindowStart,
+      spentInDay: rawPlan.spentInDay,
+      balance: rawPlan.balance,
+      swapPath,
+      isDue,
+    };
+  }
+
+  async pollOnce(): Promise<KeeperRunRecord[]> {
+    if (this.polling) return [];
+    this.polling = true;
+    const records: KeeperRunRecord[] = [];
+
+    try {
+      this.lastPollAt = new Date().toISOString();
+      this.pollCount += 1;
+
+      const vaultAddress = this.config.vaultAddress;
+      if (!vaultAddress) {
+        console.log("[keeper] RECURRING_VAULT_ADDRESS not set; waiting for vault deployment.");
+        return records;
+      }
+
+      if (!this.config.dryRun && (!this.walletClient || !this.account)) {
+        console.warn("[keeper] DRY_RUN=false but KEEPER_PRIVATE_KEY is missing; skipping live execution.");
+        return records;
+      }
+
+      const nextPlanId = await this.publicClient.readContract({
+        address: vaultAddress,
+        abi: RECURRING_VAULT_ABI,
+        functionName: "nextPlanId",
+      });
+
+      if (nextPlanId <= 1n) {
+        return records;
+      }
+
+      for (let planId = 1n; planId < nextPlanId; planId += 1n) {
+        try {
+          const plan = await this.fetchPlan(vaultAddress, planId);
+          const record = await processPlan(plan, {
+            dryRun: this.config.dryRun,
+            failureTracker: this.failureTracker,
+            getQuoteOut: async (amountIn, swapPath) => {
+              const amounts = await this.publicClient.readContract({
+                address: QMS_TESTNET_2.contracts.qwapRouter,
+                abi: QWAP_ROUTER_ABI,
+                functionName: "getAmountsOut",
+                args: [amountIn, swapPath],
+              });
+              return amounts[amounts.length - 1] ?? 0n;
+            },
+            simulateExecute: async (id, minAmountOutHint) => {
+              const sim = await this.publicClient.simulateContract({
+                address: vaultAddress,
+                abi: RECURRING_VAULT_ABI,
+                functionName: "execute",
+                args: [id, minAmountOutHint],
+                account: this.account ?? undefined,
+              });
+              return sim.result;
+            },
+            writeExecute: async (id, minAmountOutHint) => {
+              if (!this.walletClient || !this.account) {
+                throw new Error("Keeper wallet not configured");
+              }
+              const hash = await this.walletClient.writeContract({
+                address: vaultAddress,
+                abi: RECURRING_VAULT_ABI,
+                functionName: "execute",
+                args: [id, minAmountOutHint],
+                account: this.account,
+                chain: qmsTestnet2Chain,
+              });
+              await this.publicClient.waitForTransactionReceipt({ hash });
+              return hash;
+            },
+          });
+
+          if (record) {
+            records.push(record);
+            this.pushRun(record);
+            console.log(
+              `[keeper] plan=#${record.planId} type=${record.actionType} outcome=${record.outcome}` +
+                (record.txHash ? ` tx=${record.txHash}` : "") +
+                (record.error ? ` err="${record.error}"` : "")
+            );
+          }
+        } catch (err) {
+          console.error(`[keeper] failed reading plan #${planId}: ${formatErrorMessage(err)}`);
+        }
+      }
+    } catch (err) {
+      console.error(`[keeper] poll cycle error: ${formatErrorMessage(err)}`);
+    } finally {
+      this.polling = false;
+    }
+
+    return records;
+  }
+}

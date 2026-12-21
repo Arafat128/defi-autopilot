@@ -1,18 +1,20 @@
 {
-  "name": "@autopilot/worker",
-  "version": "0.1.0",
+  "name": "@qms/worker",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "start": "tsx src/index.ts",
+    "test": "tsx --test src/keeper.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@autopilot/core": "*",
-    "cron-parser": "^4.9.0",
-    "tsx": "^4.19.0"
+    "@qms/core": "*",
+    "dotenv": "^16.4.5",
+    "tsx": "^4.19.0",
+    "viem": "^2.21.0"
   },
   "devDependencies": {
-    "typescript": "^5.6.0",
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
   }
 }
