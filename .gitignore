@@ -35,3 +35,9 @@ Thumbs.db
 # Optional local overrides
 .waap-cli/
 session.json
+
+# Foundry artifacts
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+contracts/lib/
