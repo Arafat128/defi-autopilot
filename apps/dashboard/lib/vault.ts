@@ -25,6 +25,21 @@ export function getKeeperHealthUrl(): string {
   return process.env.NEXT_PUBLIC_KEEPER_HEALTH_URL?.trim() || 'http://127.0.0.1:4010/health'
 }
 
+// Quietly wakes a sleeping keeper host (e.g. a Render Free web service) by requesting
+// its health endpoint. Non-blocking and silent: failures never affect the UI.
+export function wakeKeeper(): void {
+  if (typeof window === 'undefined') return
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), 90_000)
+  try {
+    void fetch(getKeeperHealthUrl(), { method: 'GET', cache: 'no-store', signal: controller.signal })
+      .catch(() => undefined)
+      .finally(() => window.clearTimeout(timer))
+  } catch {
+    window.clearTimeout(timer)
+  }
+}
+
 export interface VaultSnapshot {
   vaultPaused: boolean
   plans: OnChainPlan[]

@@ -26,6 +26,7 @@ import {
   fetchWalletBalances,
   getConfiguredVaultAddress,
   type TokenBalanceEntry,
+  wakeKeeper,
 } from '@/lib/vault'
 
 export default function DashboardPage() {
@@ -80,6 +81,10 @@ export default function DashboardPage() {
       setLoading(false)
     }
   }, [address, publicClient, vaultAddress])
+
+  useEffect(() => {
+    wakeKeeper()
+  }, [])
 
   useEffect(() => {
     void refresh()

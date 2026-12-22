@@ -270,3 +270,84 @@ describe("BH-14 worker & ops regressions", () => {
     assert.match(r.stdout, /nothing to do/i);
   });
 });
+
+describe("Render Free wake-on-trigger endpoint", () => {
+  type Health = ReturnType<Parameters<typeof startHealthServer>[2]>;
+  const health = (): Health => ({
+    ok: true,
+    network: "QMS Testnet 2",
+    chainId: 19480,
+    dryRun: true,
+    vaultAddress: null,
+    keeperAddress: null,
+    lastPollAt: null,
+    pollCount: 0,
+    flaggedPlanIds: [],
+    recentRuns: [],
+  });
+
+  async function withServer(
+    options: Parameters<typeof startHealthServer>[3],
+    fn: (base: string) => Promise<void>
+  ) {
+    const server = startHealthServer("127.0.0.1", 0, health, options);
+    await new Promise<void>((resolve) => {
+      if (server.listening) resolve();
+      else server.once("listening", () => resolve());
+    });
+    const addr = server.address();
+    assert.ok(addr && typeof addr === "object");
+    try {
+      await fn("http://127.0.0.1:" + addr.port);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }
+
+  it("returns 503 when no trigger secret is configured", async () => {
+    let calls = 0;
+    await withServer({ triggerSecret: null, onTrigger: async () => { calls++; return []; } }, async (base) => {
+      const res = await fetch(base + "/trigger", { method: "POST", headers: { Authorization: "Bearer anything" } });
+      assert.equal(res.status, 503);
+      assert.deepEqual(await res.json(), { ok: false, error: "Trigger secret not configured" });
+    });
+    assert.equal(calls, 0);
+  });
+
+  it("returns 401 for missing or wrong secret", async () => {
+    let calls = 0;
+    await withServer({ triggerSecret: "unit-test-secret", onTrigger: async () => { calls++; return []; } }, async (base) => {
+      const missing = await fetch(base + "/trigger", { method: "POST" });
+      assert.equal(missing.status, 401);
+      const wrong = await fetch(base + "/trigger", { method: "POST", headers: { Authorization: "Bearer nope" } });
+      assert.equal(wrong.status, 401);
+      assert.deepEqual(await wrong.json(), { ok: false, error: "Unauthorized" });
+      const wrongHeader = await fetch(base + "/trigger", { method: "POST", headers: { "x-keeper-trigger-secret": "nope" } });
+      assert.equal(wrongHeader.status, 401);
+    });
+    assert.equal(calls, 0);
+  });
+
+  it("returns 200 and calls onTrigger with a valid secret (Bearer or X-Keeper-Trigger-Secret)", async () => {
+    let calls = 0;
+    await withServer({ triggerSecret: "unit-test-secret", onTrigger: async () => { calls++; return []; } }, async (base) => {
+      const res = await fetch(base + "/trigger", { method: "POST", headers: { Authorization: "Bearer unit-test-secret" } });
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as { ok: boolean; triggeredAt: string; runsCount: number; runs: unknown[] };
+      assert.equal(body.ok, true);
+      assert.ok(!Number.isNaN(Date.parse(body.triggeredAt)));
+      assert.equal(body.runsCount, 0);
+      assert.deepEqual(body.runs, []);
+      assert.equal(res.headers.get("access-control-allow-origin"), "*");
+
+      const viaHeader = await fetch(base + "/trigger", { method: "POST", headers: { "x-keeper-trigger-secret": "unit-test-secret" } });
+      assert.equal(viaHeader.status, 200);
+
+      const preflight = await fetch(base + "/health", { method: "OPTIONS", headers: { Origin: "https://example.com" } });
+      assert.equal(preflight.status, 204);
+      const h = await fetch(base + "/health");
+      assert.equal(h.status, 200);
+    });
+    assert.equal(calls, 2);
+  });
+});

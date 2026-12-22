@@ -16,7 +16,7 @@ import {
 } from '@qms/core'
 import GlassSelect from '@/components/GlassSelect'
 import { useWallet } from '@/lib/wallet'
-import { fetchQwapQuote } from '@/lib/vault'
+import { fetchQwapQuote, wakeKeeper } from '@/lib/vault'
 
 const INTERVAL_PRESETS = [
   { value: '60', label: '1 min (Live Demo)' },
@@ -226,6 +226,7 @@ export default function PlanBuilder({
       const receipt = await publicClient.waitForTransactionReceipt({ hash: createHash })
       if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.')
       onToast('Recurring plan created and locked on-chain.')
+      wakeKeeper()
       await onCreated()
     } catch (err) {
       const msg = err instanceof Error ? (err as { shortMessage?: string }).shortMessage || err.message : 'Transaction failed'

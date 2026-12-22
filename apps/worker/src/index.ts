@@ -40,7 +40,10 @@ async function main() {
   }
 
   const healthServer = config.enableHealthServer
-    ? startHealthServer(config.healthHost, config.healthPort, () => keeper.getHealth())
+    ? startHealthServer(config.healthHost, config.healthPort, () => keeper.getHealth(), {
+        triggerSecret: config.triggerSecret,
+        onTrigger: () => keeper.pollOnce(),
+      })
     : null;
 
   await keeper.pollOnce();

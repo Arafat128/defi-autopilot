@@ -13,6 +13,7 @@ export interface WorkerConfig {
   enableHealthServer: boolean;
   healthPort: number;
   healthHost: string;
+  triggerSecret: string | null;
 }
 
 function parsePositiveInt(raw: string | undefined, fallback: number): number {
@@ -52,7 +53,9 @@ export function loadWorkerConfig(env: NodeJS.ProcessEnv = process.env): WorkerCo
     baseBackoffMs: parsePositiveInt(env.BASE_BACKOFF_MS, 15_000),
     maxBackoffMs: parsePositiveInt(env.MAX_BACKOFF_MS, 300_000),
     enableHealthServer: parseBool(env.ENABLE_HEALTH_SERVER, true),
-    healthPort: parsePositiveInt(env.HEALTH_PORT, 4010),
-    healthHost: env.HEALTH_HOST?.trim() || "127.0.0.1",
+    healthPort: parsePositiveInt(env.PORT || env.HEALTH_PORT, 4010),
+    healthHost:
+      env.HEALTH_HOST?.trim() || (env.RENDER || env.PORT ? "0.0.0.0" : "127.0.0.1"),
+    triggerSecret: env.KEEPER_TRIGGER_SECRET?.trim() || null,
   };
 }

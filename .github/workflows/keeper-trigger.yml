@@ -1,0 +1,33 @@
+name: Keeper Trigger
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keeper-trigger
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake keeper and run due plans
+        env:
+          KEEPER_RENDER_URL: ${{ secrets.KEEPER_RENDER_URL }}
+          KEEPER_TRIGGER_SECRET: ${{ secrets.KEEPER_TRIGGER_SECRET }}
+        run: |
+          if [ -z "$KEEPER_RENDER_URL" ] || [ -z "$KEEPER_TRIGGER_SECRET" ]; then
+            echo "KEEPER_RENDER_URL or KEEPER_TRIGGER_SECRET is not configured; skipping keeper trigger."
+            exit 0
+          fi
+          curl --fail --show-error --silent --max-time 90 --retry 2 --retry-delay 10 \
+            -X POST \
+            -H "Authorization: Bearer $KEEPER_TRIGGER_SECRET" \
+            "${KEEPER_RENDER_URL%/}/trigger"
+          echo

@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: qms-recurring-keeper
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm run worker
+    healthCheckPath: /health
+    envVars:
+      - key: DRY_RUN
+        value: "false"
+      - key: QMS_RPC_URL
+        value: "https://rpc.testnet.qms.finance"
+      - key: RECURRING_VAULT_ADDRESS
+        value: "0xB03A8E2d5F82Bd5582846028B62Eb8b5770EFEAf"
+      - key: POLL_INTERVAL_MS
+        value: "15000"
+      - key: ENABLE_HEALTH_SERVER
+        value: "true"
+      - key: KEEPER_PRIVATE_KEY
+        sync: false
+      - key: KEEPER_TRIGGER_SECRET
+        sync: false
