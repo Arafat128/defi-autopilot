@@ -120,7 +120,15 @@ export function formatTokenAmount(amount: bigint, tokenAddressOrDecimals: string
   const [whole, frac] = raw.split(".");
   if (!frac) return whole;
   const trimmed = frac.slice(0, maxFraction).replace(/0+$/, "");
-  return trimmed ? `${whole}.${trimmed}` : whole;
+  if (trimmed) return `${whole}.${trimmed}`;
+  // Tiny non-zero amounts (e.g. 0.00001 USDC) must not be displayed as "0".
+  if (whole === "0" && amount !== 0n) {
+    const firstSignificant = frac.search(/[1-9]/);
+    if (firstSignificant >= 0) {
+      return `0.${frac.slice(0, Math.min(frac.length, firstSignificant + 2)).replace(/0+$/, "")}`;
+    }
+  }
+  return whole;
 }
 
 export function formatInterval(seconds: number | bigint): string {

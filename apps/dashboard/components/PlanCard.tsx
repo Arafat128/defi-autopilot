@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { Pause, Play, XCircle, ArrowDownToLine, PlusCircle, Zap, ArrowRight } from 'lucide-react'
-import { parseUnits } from 'viem'
 import {
   ActionType,
   ERC20_ABI,
@@ -19,6 +18,8 @@ import {
 import { useWallet } from '@/lib/wallet'
 import { fetchQwapQuote } from '@/lib/vault'
 import { formatCountdown } from '@/lib/countdown'
+import { getPlanViewState } from '@/lib/planState'
+import { parseTokenAmountStrict } from '@/lib/planInput'
 
 function shortAddr(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`
@@ -55,24 +56,12 @@ export default function PlanCard({
   const isOwner = Boolean(address && address.toLowerCase() === plan.owner.toLowerCase())
   const statusText = planStatusLabel(plan.status)
 
-  const runsFinished = plan.maxRuns !== 0n && plan.runsCompleted >= plan.maxRuns
-  const expired = plan.expiresAt !== 0n && nowSec !== null && nowSec >= Number(plan.expiresAt)
-  const isCompleted = plan.status === PlanStatus.Active && runsFinished
-  const isExpired = plan.status === PlanStatus.Active && !runsFinished && expired
-  const isFinished = isCompleted || isExpired
-  const canManage = isOwner && plan.status !== PlanStatus.Cancelled && !isFinished
-  const showCountdown = plan.status === PlanStatus.Active && !runsFinished && !expired
+  const view = getPlanViewState(plan, nowSec, address)
+  const { isCompleted, isExpired, isFinished, canManage, showCountdown, dailyCapReached } = view
   const remaining = nowSec === null ? null : Number(plan.nextRunAt) - nowSec
   const isDueNow = remaining !== null && remaining <= 0
   const isUrgent = remaining !== null && remaining <= 60
   const insufficientBalance = plan.balance < plan.amountPerRun
-  // Mirror RecurringVault.isPlanDue: the daily cap blocks a run until the 1-day window rolls over.
-  const dailySpent =
-    plan.dayWindowStart === 0n || (nowSec !== null && nowSec >= Number(plan.dayWindowStart) + 86400)
-      ? 0n
-      : plan.spentInDay
-  const dailyCapReached = plan.dailyCap !== 0n && dailySpent + plan.amountPerRun > plan.dailyCap
-
   let countdownText = 'Next run in --:--'
   if (remaining !== null) {
     if (remaining > 0) {
@@ -131,7 +120,12 @@ export default function PlanCard({
     runAction('Funding…', async () => {
       const wc = await ensureReady()
       if (!wc || !address) return
-      const amount = parseUnits(fundInput.trim() || '0', tokenIn?.decimals ?? 18)
+      const parsed = parseTokenAmountStrict(fundInput.trim() || '0', tokenIn?.decimals ?? 18, 'Funding amount')
+      if (!parsed.ok) {
+        onToast(parsed.error)
+        return
+      }
+      const amount = parsed.value
       if (amount <= 0n) {
         onToast('Enter a positive funding amount.')
         return
@@ -376,7 +370,10 @@ export default function PlanCard({
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex flex-wrap items-center gap-2">
-          {plan.isDue && !isFinished && plan.status !== PlanStatus.Cancelled && (
+          {plan.isDue &&
+            !isFinished &&
+            plan.status !== PlanStatus.Cancelled &&
+            (plan.actionType !== ActionType.DcaSwap || isOwner) && (
             <button
               type="button"
               disabled={Boolean(busy)}

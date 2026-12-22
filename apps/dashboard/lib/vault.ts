@@ -9,9 +9,9 @@ import {
   RECURRING_VAULT_ABI,
   type KeeperHealthResponse,
   type OnChainPlan,
-  type VaultEventItem,
-  type VaultEventKind,
 } from '@qms/core'
+
+export { fetchVaultEvents } from './vaultEvents'
 
 export function getConfiguredVaultAddress(): `0x${string}` | null {
   const raw = process.env.NEXT_PUBLIC_RECURRING_VAULT_ADDRESS?.trim() || ''
@@ -182,87 +182,6 @@ export async function fetchQwapQuote(
   } catch {
     return null
   }
-}
-
-const EVENT_NAMES: readonly VaultEventKind[] = [
-  'PlanCreated',
-  'PlanFunded',
-  'PlanExecuted',
-  'PlanPaused',
-  'PlanResumed',
-  'PlanCancelled',
-  'PlanWithdrawn',
-]
-
-export async function fetchVaultEvents(
-  publicClient: PublicClient,
-  vaultAddress: `0x${string}`,
-  lookbackBlocks = 50_000n
-): Promise<VaultEventItem[]> {
-  const latestBlock = await publicClient.getBlockNumber()
-  const fromBlock = latestBlock > lookbackBlocks ? latestBlock - lookbackBlocks : 0n
-
-  const logsByEvent = await Promise.all(
-    EVENT_NAMES.map(async (eventName) => {
-      try {
-        const logs = await publicClient.getContractEvents({
-          address: vaultAddress,
-          abi: RECURRING_VAULT_ABI,
-          eventName,
-          fromBlock,
-          toBlock: latestBlock,
-        })
-        return { eventName, logs }
-      } catch {
-        return { eventName, logs: [] }
-      }
-    })
-  )
-
-  const items: VaultEventItem[] = []
-  for (const { eventName, logs } of logsByEvent) {
-    for (const log of logs) {
-      const args = (log.args ?? {}) as Record<string, unknown>
-      const planId = (args.planId as bigint | undefined) ?? 0n
-      const txHash = (log.transactionHash ?? '0x0') as `0x${string}`
-      const blockNumber = log.blockNumber ?? 0n
-      items.push({
-        id: `${txHash}-${log.logIndex ?? 0}-${eventName}`,
-        kind: eventName,
-        planId,
-        blockNumber,
-        txHash,
-        actor: (args.keeper ?? args.owner) as `0x${string}` | undefined,
-        actionType: args.actionType !== undefined ? (Number(args.actionType) as ActionType) : undefined,
-        amountIn: args.amountIn as bigint | undefined,
-        amountOut: args.amountOut as bigint | undefined,
-        amount: (args.amountReceived ?? args.amount ?? args.refundedBalance) as bigint | undefined,
-        remainingBalance: (args.remainingBalance ?? args.newBalance) as bigint | undefined,
-        runsCompleted: args.runsCompleted as bigint | undefined,
-        tokenIn: args.tokenIn as `0x${string}` | undefined,
-        tokenOut: args.tokenOut as `0x${string}` | undefined,
-      })
-    }
-  }
-
-  items.sort((a, b) => (b.blockNumber > a.blockNumber ? 1 : b.blockNumber < a.blockNumber ? -1 : 0))
-  const top = items.slice(0, 40)
-
-  // Resolve timestamps for unique blocks in the top events
-  const uniqueBlocks = Array.from(new Set(top.map((e) => e.blockNumber)))
-  const blockTimes = new Map<bigint, number>()
-  await Promise.all(
-    uniqueBlocks.slice(0, 16).map(async (bn) => {
-      try {
-        const blk = await publicClient.getBlock({ blockNumber: bn })
-        blockTimes.set(bn, Number(blk.timestamp))
-      } catch {
-        // ignore timestamp lookup failures
-      }
-    })
-  )
-
-  return top.map((e) => ({ ...e, timestamp: blockTimes.get(e.blockNumber) }))
 }
 
 export async function fetchKeeperHealth(): Promise<KeeperHealthResponse | null> {

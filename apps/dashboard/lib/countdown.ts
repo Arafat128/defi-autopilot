@@ -8,8 +8,8 @@ export function useNowSec(): number | null {
 
   useEffect(() => {
     setNowSec(Math.floor(Date.now() / 1000))
-    const id = window.setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 1000)
-    return () => window.clearInterval(id)
+    const id = globalThis.setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 1000)
+    return () => globalThis.clearInterval(id)
   }, [])
 
   return nowSec

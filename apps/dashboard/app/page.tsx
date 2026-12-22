@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshCw, Shield, Clock, Coins, Server } from 'lucide-react'
 import {
-  PlanStatus,
+
   QMS_TESTNET_2,
   explorerAddressUrl,
   formatTokenAmount,
@@ -19,6 +19,7 @@ import Toast from '@/components/Toast'
 import Reveal from '@/components/Reveal'
 import { useWallet } from '@/lib/wallet'
 import { formatCountdown, useNowSec } from '@/lib/countdown'
+import { isCountingPlan } from '@/lib/planState'
 import {
   fetchAllPlans,
   fetchKeeperHealth,
@@ -92,12 +93,9 @@ export default function DashboardPage() {
     return () => window.clearInterval(timer)
   }, [refresh])
 
-  const isCountingPlan = (p: OnChainPlan) =>
-    p.status === PlanStatus.Active &&
-    !(p.maxRuns !== 0n && p.runsCompleted >= p.maxRuns) &&
-    !(p.expiresAt !== 0n && nowSec !== null && nowSec >= Number(p.expiresAt))
+  const counting = (p: OnChainPlan) => isCountingPlan(p, nowSec)
 
-  const countingPlans = plans.filter(isCountingPlan)
+  const countingPlans = plans.filter(counting)
   const activeCount = countingPlans.length
   const soonestNextRun =
     countingPlans.length > 0 ? Math.min(...countingPlans.map((p) => Number(p.nextRunAt))) : null
@@ -134,7 +132,7 @@ export default function DashboardPage() {
     filterMine && address
       ? plans.filter((p) => p.owner.toLowerCase() === address.toLowerCase())
       : plans
-  const visibleCounting = visiblePlans.filter(isCountingPlan)
+  const visibleCounting = visiblePlans.filter(counting)
   const visibleSoonestNextRun =
     visibleCounting.length > 0 ? Math.min(...visibleCounting.map((p) => Number(p.nextRunAt))) : null
   const visibleSoonestRemaining =

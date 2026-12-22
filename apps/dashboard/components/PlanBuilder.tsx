@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRightLeft, Send, Sparkles, ShieldCheck } from 'lucide-react'
-import { isAddress, parseUnits, zeroAddress } from 'viem'
+import { isAddress, zeroAddress } from 'viem'
 import {
   ActionType,
   ERC20_ABI,
@@ -17,6 +17,12 @@ import {
 import GlassSelect from '@/components/GlassSelect'
 import { useWallet } from '@/lib/wallet'
 import { fetchQwapQuote, wakeKeeper } from '@/lib/vault'
+import {
+  parseExpiryDays,
+  parseMaxRuns,
+  parseSlippageBps,
+  parseTokenAmountStrict,
+} from '@/lib/planInput'
 
 const INTERVAL_PRESETS = [
   { value: '60', label: '1 min (Live Demo)' },
@@ -63,13 +69,8 @@ export default function PlanBuilder({
   )
 
   const parsedAmountPerRun = useMemo(() => {
-    try {
-      const n = Number(amountPerRun)
-      if (!amountPerRun || !Number.isFinite(n) || n <= 0) return 0n
-      return parseUnits(amountPerRun, tokenInInfo.decimals)
-    } catch {
-      return 0n
-    }
+    const parsed = parseTokenAmountStrict(amountPerRun, tokenInInfo.decimals, 'Amount per run')
+    return parsed.ok && parsed.value > 0n ? parsed.value : 0n
   }, [amountPerRun, tokenInInfo.decimals])
 
   // Fetch live Qwap quote preview
@@ -91,7 +92,8 @@ export default function PlanBuilder({
     }
   }, [actionType, parsedAmountPerRun, publicClient, swapPath])
 
-  const slippageNum = Math.min(1000, Math.max(0, Number.parseInt(maxSlippageBps || '0', 10) || 0))
+  const slippageParsed = parseSlippageBps(maxSlippageBps)
+  const slippageNum = slippageParsed.ok ? slippageParsed.value : 0
   const minOutPreview =
     quoteOut && actionType === ActionType.DcaSwap && slippageNum > 0
       ? computeMinAmountOut(quoteOut, slippageNum)
@@ -127,51 +129,75 @@ export default function PlanBuilder({
     }
 
     if (parsedAmountPerRun <= 0n) {
-      onToast('Enter a valid per-run amount.')
+      const parsed = parseTokenAmountStrict(amountPerRun, tokenInInfo.decimals, 'Amount per run')
+      onToast(parsed.ok ? 'Enter a valid per-run amount.' : parsed.error)
       return
     }
     if (actionType === ActionType.DcaSwap && tokenIn.toLowerCase() === tokenOut.toLowerCase()) {
       onToast('Select two different tokens for a DCA swap.')
       return
     }
-    if (actionType === ActionType.RecurringSend && !isAddress(recipient)) {
-      onToast('Enter a valid recipient address.')
-      return
+    if (actionType === ActionType.RecurringSend) {
+      if (!isAddress(recipient)) {
+        onToast('Enter a valid recipient address.')
+        return
+      }
+      if (
+        recipient.toLowerCase() === zeroAddress ||
+        (vaultAddress && recipient.toLowerCase() === vaultAddress.toLowerCase())
+      ) {
+        onToast('Recipient cannot be the zero address or the vault itself.')
+        return
+      }
     }
-    if (actionType === ActionType.DcaSwap && (slippageNum < 1 || slippageNum > 1000)) {
-      onToast('Max slippage must be between 1 and 1000 bps (0.01% – 10%).')
+    if (actionType === ActionType.DcaSwap && !slippageParsed.ok) {
+      onToast(slippageParsed.error)
       return
     }
 
     let parsedFunding = 0n
     if (initialFunding.trim()) {
-      try {
-        parsedFunding = parseUnits(initialFunding.trim(), tokenInInfo.decimals)
-      } catch {
-        onToast('Invalid initial funding amount.')
+      const parsed = parseTokenAmountStrict(initialFunding, tokenInInfo.decimals, 'Initial funding')
+      if (!parsed.ok) {
+        onToast(parsed.error)
         return
       }
+      parsedFunding = parsed.value
     }
 
     let parsedDailyCap = 0n
     if (dailyCap.trim()) {
-      try {
-        parsedDailyCap = parseUnits(dailyCap.trim(), tokenInInfo.decimals)
-        if (parsedDailyCap > 0n && parsedDailyCap < parsedAmountPerRun) {
-          onToast('Daily cap must be at least the per-run amount (or left blank for unlimited).')
-          return
-        }
-      } catch {
-        onToast('Invalid daily cap.')
+      const parsed = parseTokenAmountStrict(dailyCap, tokenInInfo.decimals, 'Daily cap')
+      if (!parsed.ok) {
+        onToast(parsed.error)
+        return
+      }
+      parsedDailyCap = parsed.value
+      if (parsedDailyCap > 0n && parsedDailyCap < parsedAmountPerRun) {
+        onToast('Daily cap must be at least the per-run amount (or left blank for unlimited).')
         return
       }
     }
 
-    const parsedMaxRuns = BigInt(Math.max(0, Number.parseInt(maxRuns || '0', 10) || 0))
+    const maxRunsParsed = parseMaxRuns(maxRuns)
+    if (!maxRunsParsed.ok) {
+      onToast(maxRunsParsed.error)
+      return
+    }
+    const parsedMaxRuns = maxRunsParsed.value
+
+    const expiryParsed = parseExpiryDays(expiryDays)
+    if (!expiryParsed.ok) {
+      onToast(expiryParsed.error)
+      return
+    }
+    const expirySeconds = expiryParsed.value === null ? 0 : Math.floor(expiryParsed.value * 86400)
+    if (expiryParsed.value !== null && expirySeconds < 60) {
+      onToast('Expiry must be at least 1 minute from now.')
+      return
+    }
     const parsedExpiry =
-      expiryDays.trim() && Number(expiryDays) > 0
-        ? BigInt(Math.floor(Date.now() / 1000) + Math.floor(Number(expiryDays) * 86400))
-        : 0n
+      expirySeconds > 0 ? BigInt(Math.floor(Date.now() / 1000) + expirySeconds) : 0n
 
     setSubmitting(true)
     try {
