@@ -97,8 +97,8 @@ export default function DashboardPage() {
     !(p.maxRuns !== 0n && p.runsCompleted >= p.maxRuns) &&
     !(p.expiresAt !== 0n && nowSec !== null && nowSec >= Number(p.expiresAt))
 
-  const activeCount = plans.filter((p) => p.status === PlanStatus.Active).length
   const countingPlans = plans.filter(isCountingPlan)
+  const activeCount = countingPlans.length
   const soonestNextRun =
     countingPlans.length > 0 ? Math.min(...countingPlans.map((p) => Number(p.nextRunAt))) : null
   const soonestRemaining = soonestNextRun !== null && nowSec !== null ? soonestNextRun - nowSec : null

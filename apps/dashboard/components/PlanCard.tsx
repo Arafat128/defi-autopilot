@@ -57,6 +57,10 @@ export default function PlanCard({
 
   const runsFinished = plan.maxRuns !== 0n && plan.runsCompleted >= plan.maxRuns
   const expired = plan.expiresAt !== 0n && nowSec !== null && nowSec >= Number(plan.expiresAt)
+  const isCompleted = plan.status === PlanStatus.Active && runsFinished
+  const isExpired = plan.status === PlanStatus.Active && !runsFinished && expired
+  const isFinished = isCompleted || isExpired
+  const canManage = isOwner && plan.status !== PlanStatus.Cancelled && !isFinished
   const showCountdown = plan.status === PlanStatus.Active && !runsFinished && !expired
   const remaining = nowSec === null ? null : Number(plan.nextRunAt) - nowSec
   const isDueNow = remaining !== null && remaining <= 0
@@ -243,8 +247,12 @@ export default function PlanCard({
       onToast(`Executed Plan #${plan.planId.toString()} on-chain.`)
     })
 
-  const statusBadgeClass =
-    plan.status === PlanStatus.Active
+  const statusBadgeText = isCompleted ? 'Completed' : isExpired ? 'Expired' : statusText
+  const statusBadgeClass = isCompleted
+    ? 'border border-emerald-300/30 bg-emerald-400/15 text-emerald-100'
+    : isExpired
+      ? 'border border-zinc-300/20 bg-zinc-400/10 text-zinc-300'
+      : plan.status === PlanStatus.Active
       ? 'bg-emerald-400/15 text-emerald-200'
       : plan.status === PlanStatus.Paused
         ? 'bg-amber-400/15 text-amber-200'
@@ -256,7 +264,7 @@ export default function PlanCard({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs text-white/45">Plan #{plan.planId.toString()}</span>
-            <span className={`badge ${statusBadgeClass}`}>{statusText}</span>
+            <span className={`badge ${statusBadgeClass}`}>{statusBadgeText}</span>
             {showCountdown ? (
               <span
                 className={`badge inline-flex items-center gap-1.5 tabular-nums ${countdownClass}`}
@@ -339,7 +347,7 @@ export default function PlanCard({
         </div>
       </div>
 
-      {showFund && isOwner && plan.status !== PlanStatus.Cancelled && (
+      {showFund && canManage && (
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="text"
@@ -360,7 +368,7 @@ export default function PlanCard({
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex flex-wrap items-center gap-2">
-          {plan.isDue && (
+          {plan.isDue && !isFinished && plan.status !== PlanStatus.Cancelled && (
             <button
               type="button"
               disabled={Boolean(busy)}
@@ -372,7 +380,7 @@ export default function PlanCard({
             </button>
           )}
 
-          {isOwner && plan.status !== PlanStatus.Cancelled && (
+          {canManage && (
             <>
               <button
                 type="button"
@@ -394,19 +402,6 @@ export default function PlanCard({
                 {plan.status === PlanStatus.Active ? 'Pause' : 'Resume'}
               </button>
 
-              {plan.balance > 0n && (
-                <button
-                  type="button"
-                  disabled={Boolean(busy)}
-                  onClick={() => void handleWithdrawAll()}
-                  className="btn-secondary inline-flex items-center gap-1.5 text-xs"
-                  title="Withdraw always works, even while paused"
-                >
-                  <ArrowDownToLine size={13} />
-                  {busy === 'Withdrawing…' ? 'Withdrawing…' : 'Withdraw'}
-                </button>
-              )}
-
               <button
                 type="button"
                 disabled={Boolean(busy)}
@@ -417,6 +412,19 @@ export default function PlanCard({
                 Cancel
               </button>
             </>
+          )}
+
+          {isOwner && plan.balance > 0n && (
+            <button
+              type="button"
+              disabled={Boolean(busy)}
+              onClick={() => void handleWithdrawAll()}
+              className="btn-secondary inline-flex items-center gap-1.5 text-xs"
+              title="Withdraw always works, even while paused, completed, expired, or cancelled"
+            >
+              <ArrowDownToLine size={13} />
+              {busy === 'Withdrawing…' ? 'Withdrawing…' : 'Withdraw'}
+            </button>
           )}
         </div>
 
