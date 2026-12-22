@@ -187,7 +187,10 @@ export class RecurringKeeper {
                 abi: RECURRING_VAULT_ABI,
                 functionName: "execute",
                 args: [id, minAmountOutHint],
-                account: this.account ?? undefined,
+                // Dry-run without a keeper key: simulate as the plan owner, who may always run
+                // their own DCA plan. Otherwise eth_call uses from=0x0 and the DCA keeper guard
+                // reverts with DcaExecutorNotAuthorized.
+                account: this.account ?? (this.config.dryRun ? plan.owner : undefined),
               });
               return sim.result;
             },

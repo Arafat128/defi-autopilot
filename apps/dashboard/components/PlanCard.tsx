@@ -66,6 +66,12 @@ export default function PlanCard({
   const isDueNow = remaining !== null && remaining <= 0
   const isUrgent = remaining !== null && remaining <= 60
   const insufficientBalance = plan.balance < plan.amountPerRun
+  // Mirror RecurringVault.isPlanDue: the daily cap blocks a run until the 1-day window rolls over.
+  const dailySpent =
+    plan.dayWindowStart === 0n || (nowSec !== null && nowSec >= Number(plan.dayWindowStart) + 86400)
+      ? 0n
+      : plan.spentInDay
+  const dailyCapReached = plan.dailyCap !== 0n && dailySpent + plan.amountPerRun > plan.dailyCap
 
   let countdownText = 'Next run in --:--'
   if (remaining !== null) {
@@ -75,6 +81,8 @@ export default function PlanCard({
       countdownText = 'Due now · Vault paused'
     } else if (insufficientBalance) {
       countdownText = 'Due now · Needs funding'
+    } else if (dailyCapReached) {
+      countdownText = 'Daily cap reached · resumes after daily reset'
     } else {
       countdownText = 'Due now · Keeper running…'
     }

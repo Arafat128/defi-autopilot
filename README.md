@@ -23,7 +23,8 @@ Pinned in [`config/qms-testnet2.json`](config/qms-testnet2.json):
 | **USDT** | `0x5D1386fC130143F92511bC2D18124D3E414ed429` |
 | **WETH** | `0x43D7c8434A5290a32C8725224870ad6f85132a31` |
 | **WBTC** | `0x5eBfE302200a5b22E182a5C0D10444Fe44b2A678` |
-| **PQAccountV2Factory** | `0xc0e3F666039E461f96C4a0A7145E2143f267ed21` |
+| **PQAccountV2Factory** | `0xc0e3F6e65979466694C74e10A09019a3279ded21` |
+| **RecurringVault** | `0xB03A8E2d5F82Bd5582846028B62Eb8b5770EFEAf` |
 | **EntryPoint v0.7** | `0x0000000071727De22E5E9d8BAf0edAc6f37da032` |
 
 - **RPC:** `https://rpc.testnet.qms.finance`
