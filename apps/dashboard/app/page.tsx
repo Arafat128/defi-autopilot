@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshCw, Shield, Clock, Coins, Server } from 'lucide-react'
 import {
   PlanStatus,
@@ -18,6 +18,7 @@ import ExecutionFeed from '@/components/ExecutionFeed'
 import Toast from '@/components/Toast'
 import Reveal from '@/components/Reveal'
 import { useWallet } from '@/lib/wallet'
+import { formatCountdown, useNowSec } from '@/lib/countdown'
 import {
   fetchAllPlans,
   fetchKeeperHealth,
@@ -40,6 +41,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false)
   const [filterMine, setFilterMine] = useState(false)
   const [toast, setToast] = useState('')
+  const nowSec = useNowSec()
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -85,12 +87,54 @@ export default function DashboardPage() {
     return () => window.clearInterval(timer)
   }, [refresh])
 
+  const isCountingPlan = (p: OnChainPlan) =>
+    p.status === PlanStatus.Active &&
+    !(p.maxRuns !== 0n && p.runsCompleted >= p.maxRuns) &&
+    !(p.expiresAt !== 0n && nowSec !== null && nowSec >= Number(p.expiresAt))
+
   const activeCount = plans.filter((p) => p.status === PlanStatus.Active).length
+  const countingPlans = plans.filter(isCountingPlan)
+  const soonestNextRun =
+    countingPlans.length > 0 ? Math.min(...countingPlans.map((p) => Number(p.nextRunAt))) : null
+  const soonestRemaining = soonestNextRun !== null && nowSec !== null ? soonestNextRun - nowSec : null
+  const soonestUrgent = soonestRemaining !== null && soonestRemaining <= 60
+
+  // Refresh once when an active plan's countdown crosses zero, then every ~12s while it
+  // stays overdue waiting for the keeper, so run counts update without a manual refresh.
+  const refreshInFlight = useRef(false)
+  const lastAutoRefreshAt = useRef(0)
+  const prevSoonestRemaining = useRef<number | null>(null)
+  const refreshRef = useRef(refresh)
+  refreshRef.current = refresh
+
+  useEffect(() => {
+    if (soonestRemaining === null || nowSec === null) {
+      prevSoonestRemaining.current = soonestRemaining
+      return
+    }
+    const prev = prevSoonestRemaining.current
+    prevSoonestRemaining.current = soonestRemaining
+    const crossedZero = prev !== null && prev > 0 && soonestRemaining <= 0
+    const overdueTick = soonestRemaining <= 0 && nowSec - lastAutoRefreshAt.current >= 12
+    if ((!crossedZero && !overdueTick) || refreshInFlight.current) return
+    refreshInFlight.current = true
+    lastAutoRefreshAt.current = nowSec
+    void refreshRef.current().finally(() => {
+      refreshInFlight.current = false
+    })
+  }, [nowSec, soonestRemaining])
+
   const dueCount = plans.filter((p) => p.isDue).length
   const visiblePlans =
     filterMine && address
       ? plans.filter((p) => p.owner.toLowerCase() === address.toLowerCase())
       : plans
+  const visibleCounting = visiblePlans.filter(isCountingPlan)
+  const visibleSoonestNextRun =
+    visibleCounting.length > 0 ? Math.min(...visibleCounting.map((p) => Number(p.nextRunAt))) : null
+  const visibleSoonestRemaining =
+    visibleSoonestNextRun !== null && nowSec !== null ? visibleSoonestNextRun - nowSec : null
+  const visibleSoonestUrgent = visibleSoonestRemaining !== null && visibleSoonestRemaining <= 60
 
   return (
     <>
@@ -217,7 +261,46 @@ export default function DashboardPage() {
         <Reveal>
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-serif-display text-2xl text-white">On-Chain Plans</h2>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="font-serif-display text-2xl text-white">On-Chain Plans</h2>
+                {visibleCounting.length > 0 && (
+                  <span
+                    className={`badge inline-flex items-center gap-1.5 tabular-nums ${
+                      visibleSoonestRemaining !== null && visibleSoonestRemaining <= 0
+                        ? 'border border-emerald-300/30 bg-emerald-400/15 text-emerald-100'
+                        : visibleSoonestUrgent
+                          ? 'border border-amber-300/30 bg-amber-400/15 text-amber-100'
+                          : 'border border-purple-300/20 bg-purple-400/10 text-purple-100'
+                    }`}
+                    role="timer"
+                    title="Soonest next run among active plans"
+                  >
+                    {visibleSoonestUrgent && (
+                      <span className="relative flex h-2 w-2" aria-hidden="true">
+                        <span
+                          className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
+                            visibleSoonestRemaining !== null && visibleSoonestRemaining <= 0 ? 'bg-emerald-300' : 'bg-amber-300'
+                          }`}
+                        />
+                        <span
+                          className={`relative inline-flex h-2 w-2 rounded-full ${
+                            visibleSoonestRemaining !== null && visibleSoonestRemaining <= 0 ? 'bg-emerald-300' : 'bg-amber-300'
+                          }`}
+                        />
+                      </span>
+                    )}
+                    <span className="font-mono">
+                      {visibleSoonestRemaining === null
+                        ? 'Next run --:--'
+                        : visibleSoonestRemaining <= 0
+                          ? vaultPaused
+                            ? 'Due now · Vault paused'
+                            : 'Due now'
+                          : `Next run ${formatCountdown(visibleSoonestRemaining)}`}
+                    </span>
+                  </span>
+                )}
+              </div>
               <div className="flex items-center gap-2">
                 {address && (
                   <button
@@ -257,6 +340,8 @@ export default function DashboardPage() {
                     vaultAddress={vaultAddress}
                     onChanged={refresh}
                     onToast={showToast}
+                    nowSec={nowSec}
+                    vaultPaused={vaultPaused}
                   />
                 ))}
               </div>
