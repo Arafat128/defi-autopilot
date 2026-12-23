@@ -8,7 +8,7 @@ Local-first DeFi agent on **human.tech WaaP (Wallet as a Protocol)**:
 
 ## How execution is secured (layers)
 
-1. **App-level limits** (`packages/core/src/config.ts` → `APP_LIMITS`): per-tx USD max, daily tx count, contract/recipient whitelists.
+1. **App-level limits** (`packages/core/src/config.ts` → `APP_LIMITS`): per-tx USD max, daily tx count, contract/recipient whitelists. An empty recipient whitelist **rejects** every `send` unless `ALLOW_ANY_RECIPIENT=true`. ERC-20 `approve` spenders must be on the per-chain LI.FI diamond / Uniswap router allowlist.
 2. **Privileges**: scoped grants minted in the browser (`window.waap.requestPermissionToken`) — in-scope txs run instantly, no 2FA. Stored AES-256-GCM encrypted.
 3. **WaaP native approvals**: anything risky (e.g. over the daily limit) makes `waap-cli` block up to **5 minutes** waiting for your Approve/Deny in the official **t.me/waap_xyz_bot**. We never built a custom approval bot.
 4. **Dry run** (default ON): worker logs the full would-be `waap-cli` command instead of running it.
@@ -57,7 +57,7 @@ Worker startup sequence: writes `agent.pid` → `waap-cli whoami` (auto-`login` 
 
 Log into the dashboard with WaaP, then on the **Rules** page:
 
-1. **Instant**: `Instant + Send + 0.001 ETH` to any address → within ~30s the Overview feed shows a `dry_run` action with the full `waap-cli send-tx ...` command it *would* run.
+1. **Instant**: `Instant + Send + 0.001 ETH` to a whitelisted recipient (or set `ALLOW_ANY_RECIPIENT=true` for local dry-run) → within ~30s the Overview feed shows a `dry_run` action with the full `waap-cli send-tx ...` command it *would* run.
 2. **Limit order**: `Limit order + Swap ETH→USDC` with a target the price has already crossed (e.g. "ETH above $1") → fires on the next loop, logs `WOULD EXECUTE`.
 3. **Scheduled**: cron `*/2 * * * *` (every 2 min) + Send → fires every 2 minutes as `dry_run`; the form shows a human-readable preview.
 4. **Bridge**: stays stubbed as `dry_run` on testnets (LI.FI testnet coverage is limited); the mainnet-ready module is `packages/core/src/routing/lifi.ts`.
@@ -82,6 +82,7 @@ Create a bot with @BotFather, set `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` in `
   `*/5 * * * * /path/to/repo/scripts/watchdog.sh >> /path/to/repo/watchdog.log 2>&1`
 - **Docker**: `docker compose up -d` — persists the waap-cli session in the `waap-session` volume (`/root/.waap-cli`) and the SQLite DB in `./data`. Run `docker compose exec agent waap-cli login ...` once if the session volume is fresh.
 - Dashboard → Vercel (point `DATABASE_URL` at Postgres; the Prisma schema is portable), worker → any $5 VPS.
+- Remote dashboard access requires **both** `DASHBOARD_ALLOW_REMOTE=true` **and** a configured `DASHBOARD_API_TOKEN`. If the token is missing, every `/api` request is refused.
 
 ## Repo map
 

@@ -77,6 +77,8 @@ async function runRule(rule: Rule, agentEvm: string, prices: Map<string, number>
         if (quote.estimateUsd > 0) usd = quote.estimateUsd
 
         if (tokenIn.address !== 'native' && quote.approvalAddress) {
+          // getLifiQuote already rejects a non-allowlisted approvalAddress;
+          // buildApproveIfNeeded checks again before encoding approve().
           const approve = await buildApproveIfNeeded({
             chainId: rule.chainId,
             owner: agentEvm,

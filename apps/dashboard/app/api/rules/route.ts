@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma, getToken, CHAINS } from '@autopilot/core'
+import { prisma, getToken, CHAINS, isRecipientAllowed } from '@autopilot/core'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,6 +23,15 @@ export async function POST(req: NextRequest) {
   // EVM addresses are 20 bytes (40 hex), Sui addresses are 32 bytes (64 hex)
   if (action === 'send' && !/^0x([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/.test(body.toAddress ?? '')) {
     return NextResponse.json({ error: 'send requires a valid recipient address' }, { status: 400 })
+  }
+  if (action === 'send' && !isRecipientAllowed(body.toAddress)) {
+    return NextResponse.json(
+      {
+        error:
+          'send recipient is not allowed: add it to APP_LIMITS.recipientWhitelist / RECIPIENT_WHITELIST, or set ALLOW_ANY_RECIPIENT=true',
+      },
+      { status: 400 }
+    )
   }
   if (type === 'limit_order' && (!body.priceTokenId || body.targetPrice == null || !['above', 'below'].includes(body.direction))) {
     return NextResponse.json({ error: 'limit_order requires priceTokenId, targetPrice, direction' }, { status: 400 })

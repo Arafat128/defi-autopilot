@@ -15,10 +15,13 @@
     "db:generate": "prisma generate --schema packages/core/prisma/schema.prisma",
     "db:push": "prisma db push --schema packages/core/prisma/schema.prisma",
     "db:studio": "prisma studio --schema packages/core/prisma/schema.prisma",
-    "postinstall": "prisma generate --schema packages/core/prisma/schema.prisma"
+    "postinstall": "prisma generate --schema packages/core/prisma/schema.prisma",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p packages/core/tsconfig.json && npm run typecheck -w apps/dashboard && npm run typecheck -w apps/worker"
   },
   "devDependencies": {
     "@human.tech/waap-cli": "^1.0.2",
-    "prisma": "^5.22.0"
+    "prisma": "^5.22.0",
+    "vitest": "^5.1.2"
   }
 }
