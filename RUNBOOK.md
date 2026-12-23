@@ -76,8 +76,9 @@ The worker auto-logs-in using `AGENT_EMAIL`/`AGENT_PASSWORD` from `.env` if the 
 
 1. **App limits** (your first line of defense): `packages/core/src/config.ts` → `APP_LIMITS`
    - `maxTxUsd: 25` — worker refuses any single tx above this
-   - `maxDailyTxCount: 20` — max executed txs per 24h
-   - whitelists for recipients/contracts
+   - `maxDailyTxCount: 50` — max executed txs per 24h (reserved atomically so concurrent rules cannot overshoot)
+   - recipient whitelist: empty **rejects** sends unless `ALLOW_ANY_RECIPIENT=true`; or set `RECIPIENT_WHITELIST`
+   - contract whitelist + ERC-20 approve spender allowlist (LI.FI diamond / Uniswap router per chain)
    Edit the file and restart the worker to apply.
 2. **WaaP policy** (wallet-level, enforced by WaaP servers): daily spend limit + 2FA. Even a hacked worker can't bypass this.
 3. **Approvals**: anything risky (over daily limit, unknown recipient) requires your approve within 5 min, or it's cancelled.
@@ -94,6 +95,8 @@ The worker auto-logs-in using `AGENT_EMAIL`/`AGENT_PASSWORD` from `.env` if the 
 | Changed `.env` but nothing changed | You must restart the worker after every `.env` edit |
 | `'waap-cli' is not recognized` | Open a FRESH PowerShell window (old windows have stale PATH). The worker itself auto-finds `waap-cli.cmd`; you can also pin it with `WAAP_CLI_PATH` to the full path of `waap-cli.cmd` in `.env` |
 | Want to wipe everything and start fresh | Stop worker, delete `data/autopilot.db`, run `npm run db:push` |
+| Send rule skipped: recipient not in whitelist | Add the address to `RECIPIENT_WHITELIST` or `APP_LIMITS.recipientWhitelist`. Only set `ALLOW_ANY_RECIPIENT=true` if you intentionally want any recipient |
+| Dashboard returns 403 with `DASHBOARD_ALLOW_REMOTE` | Set a long random `DASHBOARD_API_TOKEN`, restart the dashboard, then log in at `/login` or send `Authorization: Bearer <token>` |
 
 ## Keep it running when you close the windows (optional, later)
 

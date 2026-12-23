@@ -87,3 +87,13 @@ model Setting {
   value     String
   updatedAt DateTime @updatedAt
 }
+
+// One row per live send that reserved a slot against APP_LIMITS.maxDailyTxCount.
+// Inserted atomically before waap-cli runs; deleted if the send does not execute.
+model DailyTxReservation {
+  id        String   @id @default(cuid())
+  actionId  String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

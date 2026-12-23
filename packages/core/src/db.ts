@@ -3,9 +3,21 @@ import { loadEnv } from './env'
 
 loadEnv()
 
+/** SQLite: one connection so interactive transactions cannot interleave on this process. */
+function datasourceUrl(): string | undefined {
+  const url = process.env.DATABASE_URL
+  if (!url || !url.startsWith('file:')) return url
+  if (/[?&]connection_limit=/.test(url)) return url
+  return url + (url.includes('?') ? '&' : '?') + 'connection_limit=1'
+}
+
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
 
-export const prisma = globalForPrisma.prisma ?? new PrismaClient()
+export const prisma =
+  globalForPrisma.prisma ??
+  new PrismaClient({
+    datasources: datasourceUrl() ? { db: { url: datasourceUrl() } } : undefined,
+  })
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
 

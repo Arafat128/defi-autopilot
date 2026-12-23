@@ -4,6 +4,8 @@ import { APP_LIMITS, CHAINS, WORKER, getRpcUrl } from './config'
 import { runWaapCli, renderCommand } from './waapCli'
 import { decryptToken } from './crypto'
 import { isDryRun } from './env'
+import { dailyTxCount, DailyLimitExceededError, releaseDailyTxSlot, reserveDailyTxSlot } from './dailyLimit'
+import { assertApproveCalldataSafe, isRecipientAllowed } from './safety'
 import type { ExecResult, TxRequest } from './types'
 
 /**
@@ -50,23 +52,28 @@ export async function executeAction(tx: TxRequest): Promise<ExecResult> {
   if (tx.usdValue > APP_LIMITS.maxTxUsd) {
     return fail('skipped', `App limit: tx ~$${tx.usdValue.toFixed(2)} exceeds per-tx max $${APP_LIMITS.maxTxUsd}`)
   }
-  const since = new Date(Date.now() - 24 * 3600 * 1000)
-  const dailyCount = await prisma.action.count({
-    where: { status: 'executed', createdAt: { gte: since } },
-  })
+  const dailyCount = await dailyTxCount()
   if (dailyCount >= APP_LIMITS.maxDailyTxCount) {
     return fail('skipped', `App limit: daily tx count ${dailyCount} >= ${APP_LIMITS.maxDailyTxCount}`)
   }
   const toLower = tx.to.toLowerCase()
   const contractOk = APP_LIMITS.contractWhitelist.some((a) => a.toLowerCase() === toLower)
-  const recipientOk =
-    APP_LIMITS.recipientWhitelist.length === 0 ||
-    APP_LIMITS.recipientWhitelist.some((a) => a.toLowerCase() === toLower)
   if (tx.data && !contractOk) {
     return fail('skipped', `App limit: contract ${tx.to} not in contractWhitelist`)
   }
-  if (!tx.data && !recipientOk) {
-    return fail('skipped', `App limit: recipient ${tx.to} not in recipientWhitelist`)
+  if (!tx.data && !isRecipientAllowed(tx.to)) {
+    return fail(
+      'skipped',
+      `App limit: recipient ${tx.to} not in recipientWhitelist (empty whitelist rejects sends unless ALLOW_ANY_RECIPIENT=true)`
+    )
+  }
+  // ERC-20 approve: tx.to is the token (whitelisted). The spender lives in
+  // calldata and MUST be a known router/diamond — a compromised quote must
+  // not be able to approve an arbitrary address.
+  try {
+    assertApproveCalldataSafe(tx.chainId, tx.data, tx.actionType)
+  } catch (e: any) {
+    return fail('skipped', `App limit: ${e?.message ?? e}`)
   }
 
   // ---- (b) find a valid Privilege for this chain + recipient ----
@@ -116,6 +123,17 @@ export async function executeAction(tx: TxRequest): Promise<ExecResult> {
     return { status: 'dry_run', actionId: action.id, usedPrivilege: !!privilege }
   }
 
+  // ---- atomically RESERVE a daily-tx slot BEFORE sending so concurrent rules
+  // cannot both pass maxDailyTxCount. Released below if the send does not land. ----
+  try {
+    await reserveDailyTxSlot(action.id)
+  } catch (e) {
+    if (e instanceof DailyLimitExceededError) {
+      return fail('skipped', e.message)
+    }
+    throw e
+  }
+
   // ---- atomically RESERVE the privilege budget BEFORE sending, so two worker
   // instances can never both spend the same grant past its cap. The guarded
   // updateMany only succeeds if the budget is still available; the reservation
@@ -150,7 +168,14 @@ export async function executeAction(tx: TxRequest): Promise<ExecResult> {
   if (!privilege) {
     await prisma.action.update({ where: { id: action.id }, data: { status: 'awaiting_approval', command: commandForAudit } })
   }
-  const result = await runWaapCli(args, { timeoutMs: WORKER.sendTxTimeoutMs })
+  let result: Awaited<ReturnType<typeof runWaapCli>>
+  try {
+    result = await runWaapCli(args, { timeoutMs: WORKER.sendTxTimeoutMs })
+  } catch (e) {
+    await releaseReservation()
+    await releaseDailyTxSlot(action.id)
+    throw e
+  }
 
   if (result.ok) {
     const txHash: string | undefined =
@@ -182,12 +207,14 @@ export async function executeAction(tx: TxRequest): Promise<ExecResult> {
       })
       return { status: 'executed', txHash, actionId: action.id, usedPrivilege: false }
     }
+    await releaseDailyTxSlot(action.id)
     const status = retry.failure === 'denied' ? 'denied' : retry.failure === 'timeout' ? 'timeout' : 'error'
     await prisma.action.update({ where: { id: action.id }, data: { status, error: tidy(retry.error) } })
     return { status, error: retry.error, actionId: action.id, usedPrivilege: false }
   }
 
   await releaseReservation() // send failed/denied/timed out — give the budget back
+  await releaseDailyTxSlot(action.id)
   const status = result.failure === 'denied' ? 'denied' : result.failure === 'timeout' ? 'timeout' : 'error'
   await prisma.action.update({
     where: { id: action.id },

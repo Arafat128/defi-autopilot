@@ -2,6 +2,7 @@
 // limited, so the worker uses Uniswap directly on Sepolia for swap demos and
 // keeps bridges in dry-run on testnets.
 import { formatEther } from 'viem'
+import { isApprovalSpenderAllowed, lifiDiamondForChain, normalizeAddress } from '../safety'
 import type { TxRequest } from '../types'
 
 const LIFI_BASE = 'https://li.quest/v1'
@@ -39,6 +40,21 @@ export async function getLifiQuote(p: LifiQuoteParams): Promise<{
   const txReq = quote.transactionRequest
   if (!txReq?.to || !txReq?.data) throw new Error('LI.FI quote missing transactionRequest')
 
+  const diamond = lifiDiamondForChain(p.fromChainId)
+  if (!diamond) throw new Error(`No LI.FI diamond configured for chain ${p.fromChainId}`)
+  if (normalizeAddress(txReq.to) !== normalizeAddress(diamond)) {
+    throw new Error(
+      `LI.FI quote target ${txReq.to} is not the configured diamond ${diamond} for chain ${p.fromChainId}`
+    )
+  }
+
+  const approvalAddress: string | undefined = quote.estimate?.approvalAddress
+  if (approvalAddress && !isApprovalSpenderAllowed(p.fromChainId, approvalAddress)) {
+    throw new Error(
+      `LI.FI approvalAddress ${approvalAddress} is not in the allowlist for chain ${p.fromChainId}`
+    )
+  }
+
   // transactionRequest.value is hex wei → waap-cli wants ETH units.
   // formatEther keeps full precision and never emits scientific notation
   // (Number() would corrupt values above 2^53 wei and break tiny ones).
@@ -49,7 +65,7 @@ export async function getLifiQuote(p: LifiQuoteParams): Promise<{
     tx: { chainId: p.fromChainId, to: txReq.to, data: txReq.data, valueEth, ruleId: undefined },
     estimateUsd: parseFloat(quote.estimate?.fromAmountUSD ?? '0'),
     tool: quote.tool ?? 'lifi',
-    approvalAddress: quote.estimate?.approvalAddress,
+    approvalAddress,
   }
 }
 

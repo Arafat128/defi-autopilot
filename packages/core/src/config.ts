@@ -13,6 +13,8 @@ export interface ChainConfig {
   nativeSymbol: string
   coingeckoNativeId: string
   uniswapV3Router?: string // SwapRouter02 (testnet direct-swap demo path only)
+  /** LI.FI Diamond — approval spender + swap/bridge target. Differs on some chains. */
+  lifiDiamond?: string
   weth?: string
   explorerTx?: string // base URL for tx links
 }
@@ -20,8 +22,9 @@ export interface ChainConfig {
 /** Internal pseudo chain id for Sui mainnet (Sui has no EVM-style numeric id). */
 export const SUI_MAINNET_ID = 784
 
-// LI.FI Diamond contract — same address on all supported EVM chains.
-// Mainnet swaps + bridges route through this.
+// LI.FI Diamond on most EVM mainnets. Linea and the testnets use a different
+// deployment — see CHAINS[chainId].lifiDiamond. Never trust a quote-supplied
+// approvalAddress unless it is on the per-chain allowlist.
 export const LIFI_DIAMOND = '0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE'
 
 export const CHAINS: Record<number, ChainConfig> = {
@@ -37,6 +40,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     coingeckoNativeId: 'ethereum',
     // Uniswap v3 SwapRouter02 on Sepolia — verify against docs.uniswap.org before relying on it
     uniswapV3Router: '0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E',
+    lifiDiamond: '0xeCeC3970Ca674278DA8D9B1c484ACaF6B20181F5',
     weth: '0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14',
     explorerTx: 'https://sepolia.etherscan.io/tx/',
   },
@@ -49,6 +53,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     rpcEnvVar: 'RPC_URL_BASE_SEPOLIA',
     nativeSymbol: 'ETH',
     coingeckoNativeId: 'ethereum',
+    lifiDiamond: '0x816Fc6EeE47e3157A666827a0C06205294C81770',
     weth: '0x4200000000000000000000000000000000000006',
     explorerTx: 'https://sepolia.basescan.org/tx/',
   },
@@ -62,6 +67,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     rpcEnvVar: 'RPC_URL_ETHEREUM',
     nativeSymbol: 'ETH',
     coingeckoNativeId: 'ethereum',
+    lifiDiamond: LIFI_DIAMOND,
     weth: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
     explorerTx: 'https://etherscan.io/tx/',
   },
@@ -74,6 +80,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     rpcEnvVar: 'RPC_URL_BASE',
     nativeSymbol: 'ETH',
     coingeckoNativeId: 'ethereum',
+    lifiDiamond: LIFI_DIAMOND,
     weth: '0x4200000000000000000000000000000000000006',
     explorerTx: 'https://basescan.org/tx/',
   },
@@ -86,6 +93,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     rpcEnvVar: 'RPC_URL_ARBITRUM',
     nativeSymbol: 'ETH',
     coingeckoNativeId: 'ethereum',
+    lifiDiamond: LIFI_DIAMOND,
     weth: '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1',
     explorerTx: 'https://arbiscan.io/tx/',
   },
@@ -98,6 +106,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     rpcEnvVar: 'RPC_URL_OPTIMISM',
     nativeSymbol: 'ETH',
     coingeckoNativeId: 'ethereum',
+    lifiDiamond: LIFI_DIAMOND,
     weth: '0x4200000000000000000000000000000000000006',
     explorerTx: 'https://optimistic.etherscan.io/tx/',
   },
@@ -110,6 +119,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     rpcEnvVar: 'RPC_URL_POLYGON',
     nativeSymbol: 'POL',
     coingeckoNativeId: 'polygon-ecosystem-token',
+    lifiDiamond: LIFI_DIAMOND,
     weth: '0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270', // WPOL (ex-WMATIC)
     explorerTx: 'https://polygonscan.com/tx/',
   },
@@ -122,6 +132,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     rpcEnvVar: 'RPC_URL_BSC',
     nativeSymbol: 'BNB',
     coingeckoNativeId: 'binancecoin',
+    lifiDiamond: LIFI_DIAMOND,
     weth: '0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c', // WBNB
     explorerTx: 'https://bscscan.com/tx/',
   },
@@ -134,6 +145,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     rpcEnvVar: 'RPC_URL_LINEA',
     nativeSymbol: 'ETH',
     coingeckoNativeId: 'ethereum',
+    lifiDiamond: '0xde1e598b81620773454588b85d6b5d4eec32573e',
     weth: '0xe5D7C2a44FfDDf6b295A15c148167daaAf5Cf34f',
     explorerTx: 'https://lineascan.build/tx/',
   },
@@ -236,11 +248,12 @@ export function getRpcUrl(chainId: number): string | undefined {
 
 // ---- App-level defense-in-depth (applies ABOVE WaaP's own policy engine) ----
 
-// Contracts the worker may call: LI.FI diamond, testnet Uniswap router,
-// and every configured token contract (for approve/transfer calldata).
+// Contracts the worker may call: LI.FI diamond (per chain), testnet Uniswap
+// router, and every configured token contract (for approve/transfer calldata).
 const knownContracts = new Set<string>([LIFI_DIAMOND])
 for (const chain of Object.values(CHAINS)) {
   if (chain.uniswapV3Router) knownContracts.add(chain.uniswapV3Router)
+  if (chain.lifiDiamond) knownContracts.add(chain.lifiDiamond)
   if (chain.weth) knownContracts.add(chain.weth)
 }
 for (const tokens of Object.values(TOKENS)) {
@@ -250,7 +263,9 @@ for (const tokens of Object.values(TOKENS)) {
 export const APP_LIMITS = {
   maxTxUsd: 25, // per-transaction USD ceiling enforced by the worker
   maxDailyTxCount: 50, // max executed txs per rolling 24h
-  // Recipient whitelist. Empty array = allow any recipient (NOT recommended).
+  // Recipient whitelist. Empty = REJECT every send (fail closed) unless
+  // ALLOW_ANY_RECIPIENT=true is set. Prefer listing addresses here or via
+  // RECIPIENT_WHITELIST (comma-separated) in the environment.
   recipientWhitelist: [] as string[],
   contractWhitelist: [...knownContracts] as string[],
 }
