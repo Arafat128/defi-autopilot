@@ -21,7 +21,9 @@ import {
  * DASHBOARD_ALLOW_REMOTE=true turns off those localhost checks. That flag is
  * fail-closed: remote mode refuses every /api request unless DASHBOARD_API_TOKEN
  * is set, and then requires that token (Bearer, x-dashboard-token, or the
- * HttpOnly session cookie from POST /api/auth).
+ * HttpOnly session cookie from POST /api/auth). Those vars are loaded from the
+ * repo-root .env in next.config.mjs — Next.js would otherwise ignore that file
+ * and middleware would stay in localhost-only mode.
  */
 export function middleware(req: NextRequest) {
   const decision = evaluateDashboardAccess({

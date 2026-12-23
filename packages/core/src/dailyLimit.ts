@@ -27,11 +27,25 @@ async function usedSlots(
 ): Promise<number> {
   // Sequential on purpose: Prisma's SQLite interactive transactions cannot run
   // overlapping queries ("Transaction already closed: A batch query...").
-  const executed = await db.action.count({ where: { status: 'executed', createdAt: { gte: since } } })
   const reserved = await db.dailyTxReservation.count({ where: { createdAt: { gte: since } } })
-  // After this fix every live send holds a reservation; executed covers rows
-  // written before the reservation table existed. max() avoids double-counting.
-  return Math.max(executed, reserved)
+  // Every live send since this fix holds a reservation (kept after success).
+  // Also count executed rows that have NO reservation: pre-upgrade rows and
+  // executed policy_set rows written by sync.ts. max() undercounted whenever
+  // such rows coexisted with in-flight reservations.
+  const reservedIds = (
+    await db.dailyTxReservation.findMany({
+      where: { createdAt: { gte: since } },
+      select: { actionId: true },
+    })
+  ).map((r) => r.actionId)
+  const executedUnreserved = await db.action.count({
+    where: {
+      status: 'executed',
+      createdAt: { gte: since },
+      ...(reservedIds.length > 0 ? { id: { notIn: reservedIds } } : {}),
+    },
+  })
+  return reserved + executedUnreserved
 }
 
 function isTransientDbError(err: unknown): boolean {
