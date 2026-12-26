@@ -28,6 +28,13 @@ export default function Nav({ keeperHealth }: { keeperHealth: KeeperHealthRespon
   return (
     <nav className="sticky top-4 z-30 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-full px-5 py-2.5 liquid-glass">
       <div className="flex items-center gap-3">
+        <img
+          src="/logo-mark.svg"
+          alt="QMS Recurring Agent logo"
+          width={28}
+          height={28}
+          className="h-7 w-7 shrink-0 rounded-[7px] shadow-[0_0_0_1px_rgba(220,232,198,0.25)]"
+        />
         <span className="font-serif-display text-xl tracking-tight text-white">
           QMS <span className="italic text-purple-200/85">Recurring Agent</span>
         </span>

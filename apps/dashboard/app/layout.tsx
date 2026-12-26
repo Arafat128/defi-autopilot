@@ -15,6 +15,12 @@ export const metadata: Metadata = {
   title: 'QMS Recurring Agent — Post-Quantum DeFi Autopilot',
   description:
     'Non-custodial recurring DCA swaps and scheduled transfers on QMS Testnet 2, built for post-quantum smart accounts and EOAs.',
+  icons: {
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+    ],
+    shortcut: '/favicon.svg',
+  },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

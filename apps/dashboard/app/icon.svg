@@ -1,5 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0b1220"/>
-  <path d="M32 10 50 17v13c0 12-7.6 20.4-18 24-10.4-3.6-18-12-18-24V17z" fill="none" stroke="#5eead4" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M25 32.5 30 37.5 40 26.5" fill="none" stroke="#5eead4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="QMS Recurring Agent">
+  <rect width="64" height="64" rx="16" fill="#253B1A"/>
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="none" stroke="#DCE8C6" stroke-opacity="0.22" stroke-width="1.2"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M39.6 14.4 A18.5 18.5 0 0 1 39.6 49.6" stroke="#FAFAF7" stroke-width="4.6"/>
+    <path d="M24.4 49.6 A18.5 18.5 0 0 1 24.4 14.4" stroke="#FAFAF7" stroke-width="4.6"/>
+  </g>
+  <path d="M43.6 46.4 L33.6 49.4 L40.4 56.2 Z" fill="#FAFAF7" stroke="#FAFAF7" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M20.4 17.6 L30.4 14.6 L23.6 7.8 Z" fill="#FAFAF7" stroke="#FAFAF7" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M32 21.5 L42.5 32 L32 42.5 L21.5 32 Z" fill="#DCE8C6"/>
+  <g stroke="#253B1A" stroke-width="1.5" stroke-linecap="round">
+    <path d="M27.6 27.6 L36.4 36.4"/>
+    <path d="M36.4 27.6 L27.6 36.4"/>
+  </g>
+  <rect x="30.2" y="30.2" width="3.6" height="3.6" transform="rotate(45 32 32)" fill="#DCE8C6"/>
 </svg>
