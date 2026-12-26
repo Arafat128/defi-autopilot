@@ -1,10 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { RefreshCw, Shield, Clock, Coins, Server } from 'lucide-react'
+import { RefreshCw, Shield, Clock, Coins, Server, Wallet } from 'lucide-react'
 import {
 
   QMS_TESTNET_2,
+  RECURRING_VAULT_ABI,
   explorerAddressUrl,
   formatTokenAmount,
   type KeeperHealthResponse,
@@ -41,7 +42,17 @@ export default function DashboardPage() {
   const [nativeQms, setNativeQms] = useState<bigint>(0n)
   const [tokenBalances, setTokenBalances] = useState<TokenBalanceEntry[]>([])
   const [loading, setLoading] = useState(false)
-  const [filterMine, setFilterMine] = useState(false)
+  const [plansLoaded, setPlansLoaded] = useState(false)
+  // Plans and activity belong to one wallet; drop them the moment the account changes or disconnects.
+  const [plansOwner, setPlansOwner] = useState(address)
+  if (plansOwner !== address) {
+    setPlansOwner(address)
+    setPlans([])
+    setEvents([])
+    setPlansLoaded(false)
+  }
+  const scopeRef = useRef<string | null>(address ? address.toLowerCase() : null)
+  scopeRef.current = address ? address.toLowerCase() : null
   const [toast, setToast] = useState('')
   const nowSec = useNowSec()
 
@@ -55,31 +66,55 @@ export default function DashboardPage() {
   }, [walletError, showToast])
 
   const refresh = useCallback(async () => {
+    const scope = address ? address.toLowerCase() : null
+    const stale = () => scopeRef.current !== scope
     setLoading(true)
     try {
       const [health, balances] = await Promise.all([
         fetchKeeperHealth(),
         address ? fetchWalletBalances(publicClient, address) : Promise.resolve(null),
       ])
+      if (stale()) return
       setKeeperHealth(health)
       if (balances) {
         setNativeQms(balances.nativeQms)
         setTokenBalances(balances.tokens)
       }
 
-      if (vaultAddress) {
-        const [snap, evs] = await Promise.all([
-          fetchAllPlans(publicClient, vaultAddress),
-          fetchVaultEvents(publicClient, vaultAddress),
-        ])
-        setPlans(snap.plans)
-        setVaultPaused(snap.vaultPaused)
-        setEvents(evs)
+      if (!vaultAddress) return
+      if (!scope) {
+        // Logged out: never load or show any wallet's plans or activity.
+        setPlans([])
+        setEvents([])
+        setPlansLoaded(false)
+        try {
+          const paused = await publicClient.readContract({
+            address: vaultAddress,
+            abi: RECURRING_VAULT_ABI,
+            functionName: 'paused',
+          })
+          if (!stale()) setVaultPaused(Boolean(paused))
+        } catch {
+          // Keep last known pause state on transient RPC issues
+        }
+        return
       }
+
+      const snap = await fetchAllPlans(publicClient, vaultAddress)
+      if (stale()) return
+      const mine = snap.plans.filter((p) => p.owner.toLowerCase() === scope)
+      setPlans(mine)
+      setVaultPaused(snap.vaultPaused)
+      setPlansLoaded(true)
+
+      const myPlanIds = new Set(mine.map((p) => p.planId.toString()))
+      const evs = await fetchVaultEvents(publicClient, vaultAddress, undefined, myPlanIds)
+      if (stale()) return
+      setEvents(evs.filter((e) => myPlanIds.has(e.planId.toString())))
     } catch {
       // Keep UI responsive on transient RPC issues
     } finally {
-      setLoading(false)
+      if (!stale()) setLoading(false)
     }
   }, [address, publicClient, vaultAddress])
 
@@ -95,7 +130,13 @@ export default function DashboardPage() {
 
   const counting = (p: OnChainPlan) => isCountingPlan(p, nowSec)
 
-  const countingPlans = plans.filter(counting)
+  // Render-time guard: only the connected wallet's own plans are ever counted or shown.
+  const account = address ? address.toLowerCase() : null
+  const myPlans = account ? plans.filter((p) => p.owner.toLowerCase() === account) : []
+  const myPlanIdSet = new Set(myPlans.map((p) => p.planId.toString()))
+  const myEvents = account ? events.filter((e) => myPlanIdSet.has(e.planId.toString())) : []
+
+  const countingPlans = myPlans.filter(counting)
   const activeCount = countingPlans.length
   const soonestNextRun =
     countingPlans.length > 0 ? Math.min(...countingPlans.map((p) => Number(p.nextRunAt))) : null
@@ -127,12 +168,9 @@ export default function DashboardPage() {
     })
   }, [nowSec, soonestRemaining])
 
-  const dueCount = plans.filter((p) => p.isDue).length
-  const visiblePlans =
-    filterMine && address
-      ? plans.filter((p) => p.owner.toLowerCase() === address.toLowerCase())
-      : plans
-  const visibleCounting = visiblePlans.filter(counting)
+  const dueCount = myPlans.filter((p) => p.isDue).length
+  const visiblePlans = myPlans
+  const visibleCounting = countingPlans
   const visibleSoonestNextRun =
     visibleCounting.length > 0 ? Math.min(...visibleCounting.map((p) => Number(p.nextRunAt))) : null
   const visibleSoonestRemaining =
@@ -190,14 +228,14 @@ export default function DashboardPage() {
                 Active Plans
                 <Clock size={14} className="text-purple-200/70" />
               </div>
-              <div className="mt-2 font-serif-display text-3xl text-white">{activeCount}</div>
+              <div className="mt-2 font-serif-display text-3xl text-white">{address ? activeCount : '—'}</div>
             </div>
             <div className="card p-5">
               <div className="flex items-center justify-between text-xs uppercase tracking-widest text-white/40">
                 Due Now
                 <RefreshCw size={14} className="text-purple-200/70" />
               </div>
-              <div className="mt-2 font-serif-display text-3xl text-purple-200">{dueCount}</div>
+              <div className="mt-2 font-serif-display text-3xl text-purple-200">{address ? dueCount : '—'}</div>
             </div>
             <div className="card p-5">
               <div className="flex items-center justify-between text-xs uppercase tracking-widest text-white/40">
@@ -306,13 +344,9 @@ export default function DashboardPage() {
               </div>
               <div className="flex items-center gap-2">
                 {address && (
-                  <button
-                    type="button"
-                    onClick={() => setFilterMine((v) => !v)}
-                    className="btn-secondary text-xs"
-                  >
-                    {filterMine ? 'Showing My Plans' : 'Show Only My Plans'}
-                  </button>
+                  <span className="badge border border-purple-300/20 bg-purple-400/10 text-purple-100">
+                    {myPlans.length} {myPlans.length === 1 ? 'plan' : 'plans'}
+                  </span>
                 )}
                 <button
                   type="button"
@@ -330,9 +364,22 @@ export default function DashboardPage() {
               <div className="card py-8 text-center text-sm text-white/45">
                 Plans will appear here once RecurringVault is deployed on QMS Testnet 2.
               </div>
+            ) : !address ? (
+              <div className="card flex flex-col items-center gap-3 py-10 text-center" data-testid="connect-prompt">
+                <span className="glass-pill inline-flex h-11 w-11 items-center justify-center text-purple-200">
+                  <Wallet size={20} />
+                </span>
+                <div className="font-serif-display text-xl text-white">Connect your wallet to view your plans</div>
+                <p className="mx-auto max-w-md text-sm text-white/55">
+                  Your recurring plans are private to your wallet. Connect MetaMask, PQ Wallet, or another
+                  browser wallet to view and manage the plans you created.
+                </p>
+              </div>
             ) : visiblePlans.length === 0 ? (
-              <div className="card py-8 text-center text-sm text-white/45">
-                No plans found on-chain yet. Use the builder above to create your first recurring schedule.
+              <div className="card py-8 text-center text-sm text-white/45" data-testid="no-plans">
+                {!plansLoaded && loading
+                  ? 'Loading your plans…'
+                  : 'No plans yet for this wallet. Use the builder above to create your first recurring schedule.'}
               </div>
             ) : (
               <div className="space-y-4">
@@ -354,7 +401,15 @@ export default function DashboardPage() {
 
         {/* Live Execution Feed */}
         <Reveal>
-          <ExecutionFeed events={events} loading={loading && events.length === 0} />
+          <ExecutionFeed
+            events={myEvents}
+            loading={Boolean(address) && loading && myEvents.length === 0 && !plansLoaded}
+            emptyMessage={
+              address
+                ? 'No activity yet for your plans. Create and fund a plan to see its executions here.'
+                : 'Connect your wallet to see activity for your recurring plans.'
+            }
+          />
         </Reveal>
       </main>
 

@@ -16,9 +16,11 @@ const PILL_STYLES: Record<string, string> = {
 export default function ExecutionFeed({
   events,
   loading,
+  emptyMessage = 'No on-chain vault events yet. Create and fund a plan to see live executions here.',
 }: {
   events: VaultEventItem[]
   loading: boolean
+  emptyMessage?: string
 }) {
   return (
     <div className="card space-y-4">
@@ -34,7 +36,7 @@ export default function ExecutionFeed({
         <p className="py-6 text-center text-sm text-white/45">Reading vault events from QMS Testnet 2…</p>
       ) : events.length === 0 ? (
         <p className="py-6 text-center text-sm text-white/45">
-          No on-chain vault events yet. Create and fund a plan to see live executions here.
+          {emptyMessage}
         </p>
       ) : (
         <div className="divide-y divide-white/[0.06]">

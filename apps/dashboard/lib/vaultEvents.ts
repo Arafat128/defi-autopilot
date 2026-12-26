@@ -61,8 +61,12 @@ type DecodedLog = {
 export async function fetchVaultEvents(
   publicClient: PublicClient,
   vaultAddress: `0x${string}`,
-  lookbackBlocks = 50_000n
+  lookbackBlocks = 50_000n,
+  planIds?: ReadonlySet<string>
 ): Promise<VaultEventItem[]> {
+  // When scoped to a wallet's plans, only those plans' events count toward the feed limit.
+  if (planIds && planIds.size === 0) return []
+  const inScope = (planId: bigint) => !planIds || planIds.has(planId.toString())
   let latestBlock: bigint
   try {
     latestBlock = await publicClient.getBlockNumber()
@@ -93,6 +97,8 @@ export async function fetchVaultEvents(
     for (const log of results.flat()) {
       const eventName = log.eventName as VaultEventKind | undefined
       if (!eventName || !EVENT_NAMES.includes(eventName)) continue
+      const eventPlanId = ((log.args ?? {}) as Record<string, unknown>).planId as bigint | undefined
+      if (!inScope(eventPlanId ?? 0n)) continue
       const args = (log.args ?? {}) as Record<string, unknown>
       const txHash = (log.transactionHash ?? '0x0') as `0x${string}`
       collected.push({
