@@ -26,28 +26,28 @@ export default function Nav({ keeperHealth }: { keeperHealth: KeeperHealthRespon
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    <nav className="sticky top-4 z-30 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-full px-5 py-2.5 liquid-glass">
+    <nav className="rule-nav sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 bg-[color:var(--paper)] py-5">
       <div className="flex items-center gap-3">
         <img
           src="/logo-mark.svg"
           alt="QMS Recurring Agent logo"
-          width={28}
-          height={28}
-          className="h-7 w-7 shrink-0 rounded-[7px] shadow-[0_0_0_1px_rgba(220,232,198,0.25)]"
+          width={36}
+          height={36}
+          className="h-9 w-9 shrink-0 rounded-[10px]"
         />
-        <span className="font-serif-display text-xl tracking-tight text-white">
-          QMS <span className="italic text-purple-200/85">Recurring Agent</span>
+        <span className="font-serif-display text-2xl tracking-tight text-[color:var(--ink)]">
+          QMS Recurring Agent
         </span>
-        <span className="glass-pill hidden items-center gap-1.5 px-2.5 py-0.5 text-[11px] text-white/65 sm:inline-flex">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+        <span className="glass-pill hidden items-center gap-1.5 px-2.5 py-0.5 font-mono-detail text-[11px] text-[color:var(--muted)] sm:inline-flex">
+          <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--olive)]" />
           {QMS_TESTNET_2.network}
         </span>
         <span
-          className="glass-pill hidden items-center gap-1.5 px-2.5 py-0.5 text-[11px] text-white/60 md:inline-flex"
+          className="glass-pill hidden items-center gap-1.5 px-2.5 py-0.5 font-mono-detail text-[11px] text-[color:var(--muted)] md:inline-flex"
           title={keeperHealth ? 'Local keeper is online' : 'Keeper is offline or standby'}
         >
           <span
-            className={`h-1.5 w-1.5 rounded-full ${keeperHealth?.ok ? 'bg-purple-300' : 'bg-white/25'}`}
+            className={`h-1.5 w-1.5 rounded-full ${keeperHealth?.ok ? 'bg-[color:var(--olive)]' : 'bg-[color:var(--sand)]'}`}
           />
           {keeperHealth?.ok
             ? `Keeper ${keeperHealth.dryRun ? '(Dry-Run)' : '(Live)'}`
@@ -71,14 +71,14 @@ export default function Nav({ keeperHealth }: { keeperHealth: KeeperHealthRespon
           <div className="flex items-center gap-2">
             {isPqWallet ? (
               <span
-                className="glass-pill inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-purple-200"
+                className="glass-pill inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-[color:var(--olive)]"
                 title="Smart contract account detected — sign once to fund and lock plan rules, preserving LMS leaves"
               >
-                <ShieldCheck size={14} className="text-purple-300" />
+                <ShieldCheck size={14} className="text-[color:var(--olive)]" />
                 Post-Quantum Smart Account
               </span>
             ) : (
-              <span className="glass-pill hidden px-2.5 py-1 text-[11px] text-white/60 sm:inline-flex">
+              <span className="glass-pill hidden px-2.5 py-1 text-[11px] text-[color:var(--muted)] sm:inline-flex">
                 EOA Wallet
               </span>
             )}
@@ -87,7 +87,7 @@ export default function Nav({ keeperHealth }: { keeperHealth: KeeperHealthRespon
               href={explorerAddressUrl(address)}
               target="_blank"
               rel="noreferrer"
-              className="glass-pill px-3 py-1 font-mono text-xs text-white/80 transition hover:text-white"
+              className="glass-pill px-3 py-1 font-mono text-xs text-[color:var(--ink)] transition hover:text-[color:var(--olive-deep)]"
               title={providerName ? `Connected via ${providerName}` : address}
             >
               {shortAddr(address)}
@@ -118,11 +118,8 @@ export default function Nav({ keeperHealth }: { keeperHealth: KeeperHealthRespon
                 </button>
                 {menuOpen && (
                   <div className="absolute right-0 top-full z-40 mt-2 w-64">
-                    <div
-                      className="liquid-glass rounded-2xl p-2"
-                      style={{ background: 'rgba(22, 18, 31, 0.97)' }}
-                    >
-                      <div className="px-2.5 py-1 text-[10px] uppercase tracking-widest text-white/40">
+                    <div className="paper-card rounded-2xl bg-[color:var(--paper-2)] p-2">
+                      <div className="px-2.5 py-1 font-mono-detail text-[10px] uppercase tracking-widest text-[color:var(--muted)]">
                         Select Wallet
                       </div>
                       {providers.map((p) => (
@@ -133,11 +130,11 @@ export default function Nav({ keeperHealth }: { keeperHealth: KeeperHealthRespon
                             setMenuOpen(false)
                             void connect(p.id)
                           }}
-                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm text-white/85 transition hover:bg-white/10"
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm text-[color:var(--ink)] transition hover:bg-[#efe7d7]"
                         >
                           <span className="truncate">{p.name}</span>
                           {p.isPqHint && (
-                            <span className="rounded-full bg-purple-400/20 px-2 py-0.5 text-[10px] text-purple-200">
+                            <span className="rounded-full bg-[#efe7d7] px-2 py-0.5 text-[10px] text-[color:var(--olive)]">
                               PQ
                             </span>
                           )}

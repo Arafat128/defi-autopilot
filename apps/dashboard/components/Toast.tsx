@@ -15,7 +15,7 @@ export default function Toast({ message }: { message: string }) {
           exit={{ opacity: 0, y: 24 }}
           transition={{ duration: 0.45, ease: 'easeOut' }}
         >
-          <span className="text-purple-200/80">✦</span> {message}
+          <span className="text-[color:var(--olive)]">✦</span> {message}
         </motion.div>
       )}
     </AnimatePresence>

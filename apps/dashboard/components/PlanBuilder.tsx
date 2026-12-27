@@ -267,8 +267,8 @@ export default function PlanBuilder({
     <form onSubmit={handleSubmit} className="card space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-serif-display text-2xl text-white">Create Recurring Plan</h2>
-          <p className="text-xs text-white/50">
+          <h2 className="font-serif-display text-2xl text-[color:var(--ink)]">Create Recurring Plan</h2>
+          <p className="text-xs text-[color:var(--muted)]">
             Lock schedule, slippage floor, and spend caps on-chain. No keeper can redirect funds.
           </p>
         </div>
@@ -278,7 +278,7 @@ export default function PlanBuilder({
             type="button"
             onClick={() => setActionType(ActionType.DcaSwap)}
             className={`flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-medium transition ${
-              actionType === ActionType.DcaSwap ? 'bg-white text-black' : 'text-white/65 hover:text-white'
+              actionType === ActionType.DcaSwap ? 'bg-[color:var(--olive-deep)] text-[color:var(--paper)]' : 'text-[color:var(--muted)] hover:text-[color:var(--ink)]'
             }`}
           >
             <ArrowRightLeft size={13} />
@@ -288,7 +288,7 @@ export default function PlanBuilder({
             type="button"
             onClick={() => setActionType(ActionType.RecurringSend)}
             className={`flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-medium transition ${
-              actionType === ActionType.RecurringSend ? 'bg-white text-black' : 'text-white/65 hover:text-white'
+              actionType === ActionType.RecurringSend ? 'bg-[color:var(--olive-deep)] text-[color:var(--paper)]' : 'text-[color:var(--muted)] hover:text-[color:var(--ink)]'
             }`}
           >
             <Send size={13} />
@@ -298,8 +298,8 @@ export default function PlanBuilder({
       </div>
 
       {isPqWallet && (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-purple-300/20 bg-purple-400/10 px-4 py-2.5 text-xs text-purple-100/90">
-          <ShieldCheck size={16} className="mt-0.5 shrink-0 text-purple-300" />
+        <div className="flex items-start gap-2.5 rounded-2xl border border-[color:var(--rule)] bg-[#efe7d7] px-4 py-2.5 text-xs text-[color:var(--olive-deep)]">
+          <ShieldCheck size={16} className="mt-0.5 shrink-0 text-[color:var(--olive)]" />
           <span>
             <strong>Post-Quantum Leaf Preservation:</strong> Sign once with your PQ Wallet to fund and lock this
             schedule. Automated runs execute permissionlessly without spending additional one-time LMS leaves.
@@ -415,43 +415,43 @@ export default function PlanBuilder({
             />
           </div>
         ) : (
-          <div className="flex items-end pb-2 text-xs text-white/40">Direct transfer · 0 slippage</div>
+          <div className="flex items-end pb-2 text-xs text-[color:var(--muted)]">Direct transfer · 0 slippage</div>
         )}
       </div>
 
       {actionType === ActionType.DcaSwap && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/[0.03] px-4 py-3 text-xs text-white/70">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#f3eddf] px-4 py-3 text-xs text-[color:var(--muted)]">
           <div className="flex items-center gap-2">
-            <Sparkles size={14} className="text-purple-200/80" />
+            <Sparkles size={14} className="text-[color:var(--olive)]" />
             <span>
               Qwap Route:{' '}
-              <strong className="text-white">
+              <strong className="text-[color:var(--ink)]">
                 {swapPath.map((a) => getTokenByAddress(a)?.symbol ?? a.slice(0, 6)).join(' → ')}
               </strong>
             </span>
           </div>
           <div>
             {quoteLoading ? (
-              <span className="text-white/40">Fetching live Qwap quote…</span>
+              <span className="text-[color:var(--muted)]">Fetching live Qwap quote…</span>
             ) : quoteOut && minOutPreview ? (
               <span>
                 Est. output:{' '}
-                <strong className="text-white">
+                <strong className="text-[color:var(--ink)]">
                   {formatTokenAmount(quoteOut, tokenOutInfo.decimals)} {tokenOutInfo.symbol}
                 </strong>{' '}
-                <span className="text-white/45">
+                <span className="text-[color:var(--muted)]">
                   (min {formatTokenAmount(minOutPreview, tokenOutInfo.decimals)} @ {(slippageNum / 100).toFixed(2)}%)
                 </span>
               </span>
             ) : (
-              <span className="text-white/40">Quote unavailable for this pair / amount</span>
+              <span className="text-[color:var(--muted)]">Quote unavailable for this pair / amount</span>
             )}
           </div>
         </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <p className="text-xs text-white/45">
+        <p className="text-xs text-[color:var(--muted)]">
           Only you can pause, resume, cancel, or withdraw — withdraw works even when paused.
         </p>
         <button

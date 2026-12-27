@@ -77,10 +77,10 @@ export default function PlanCard({
     }
   }
   const countdownClass = isDueNow
-    ? 'border border-emerald-300/30 bg-emerald-400/15 text-emerald-100'
+    ? 'border border-emerald-300/30 bg-[#e5edd6] text-[color:var(--olive-deep)]'
     : isUrgent
-      ? 'border border-amber-300/30 bg-amber-400/15 text-amber-100'
-      : 'border border-purple-300/20 bg-purple-400/10 text-purple-100'
+      ? 'border border-[#c9b48a] bg-[#f3e6c8] text-[#6a4b16]'
+      : 'border border-[color:var(--rule)] bg-[#efe7d7] text-[color:var(--olive-deep)]'
 
   const ensureReady = async () => {
     if (!address) {
@@ -251,21 +251,21 @@ export default function PlanCard({
 
   const statusBadgeText = isCompleted ? 'Completed' : isExpired ? 'Expired' : statusText
   const statusBadgeClass = isCompleted
-    ? 'border border-emerald-300/30 bg-emerald-400/15 text-emerald-100'
+    ? 'border border-emerald-300/30 bg-[#e5edd6] text-[color:var(--olive-deep)]'
     : isExpired
-      ? 'border border-zinc-300/20 bg-zinc-400/10 text-zinc-300'
+      ? 'border border-[color:var(--rule)] bg-[#efe7d7] text-[color:var(--muted)]'
       : plan.status === PlanStatus.Active
-      ? 'bg-emerald-400/15 text-emerald-200'
+      ? 'bg-[#e5edd6] text-[color:var(--olive-deep)]'
       : plan.status === PlanStatus.Paused
-        ? 'bg-amber-400/15 text-amber-200'
-        : 'bg-white/10 text-white/50'
+        ? 'bg-[#f3e6c8] text-[#6a4b16]'
+        : 'bg-[#efe7d7] text-[color:var(--muted)]'
 
   return (
     <div className="card space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs text-white/45">Plan #{plan.planId.toString()}</span>
+            <span className="font-mono text-xs text-[color:var(--muted)]">Plan #{plan.planId.toString()}</span>
             <span className={`badge ${statusBadgeClass}`}>{statusBadgeText}</span>
             {showCountdown ? (
               <span
@@ -278,12 +278,12 @@ export default function PlanCard({
                   <span className="relative flex h-2 w-2" aria-hidden="true">
                     <span
                       className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
-                        isDueNow ? 'bg-emerald-300' : 'bg-amber-300'
+                        isDueNow ? 'bg-[color:var(--olive)]' : 'bg-[#b0893e]'
                       }`}
                     />
                     <span
                       className={`relative inline-flex h-2 w-2 rounded-full ${
-                        isDueNow ? 'bg-emerald-300' : 'bg-amber-300'
+                        isDueNow ? 'bg-[color:var(--olive)]' : 'bg-[#b0893e]'
                       }`}
                     />
                   </span>
@@ -291,61 +291,61 @@ export default function PlanCard({
                 <span className="font-mono">{countdownText}</span>
               </span>
             ) : (
-              plan.isDue && <span className="badge bg-purple-400/20 text-purple-200">Due Now</span>
+              plan.isDue && <span className="badge bg-[#efe7d7] text-[color:var(--olive)]">Due Now</span>
             )}
-            <span className="badge bg-white/10 text-white/75">
+            <span className="badge bg-[#efe7d7] text-[color:var(--muted)]">
               {plan.actionType === ActionType.DcaSwap ? 'DCA Swap' : 'Recurring Send'}
             </span>
           </div>
 
-          <h3 className="mt-2 flex items-center gap-2 text-lg font-medium text-white">
+          <h3 className="mt-2 flex items-center gap-2 text-lg font-medium text-[color:var(--ink)]">
             <span>
               {formatTokenAmount(plan.amountPerRun, plan.tokenIn)} {tokenIn?.symbol ?? shortAddr(plan.tokenIn)}
             </span>
-            <ArrowRight size={15} className="text-white/40" />
+            <ArrowRight size={15} className="text-[color:var(--muted)]" />
             <span>
               {plan.actionType === ActionType.DcaSwap
                 ? tokenOut?.symbol ?? shortAddr(plan.tokenOut)
                 : shortAddr(plan.recipient)}
             </span>
-            <span className="text-xs font-normal text-white/45">every {formatInterval(plan.intervalSeconds)}</span>
+            <span className="text-xs font-normal text-[color:var(--muted)]">every {formatInterval(plan.intervalSeconds)}</span>
           </h3>
         </div>
 
         <div className="text-right">
-          <div className="text-[11px] uppercase tracking-widest text-white/40">Vault Balance</div>
-          <div className="font-mono text-base text-white">
+          <div className="text-[11px] uppercase tracking-widest text-[color:var(--muted)]">Vault Balance</div>
+          <div className="font-mono text-base text-[color:var(--ink)]">
             {formatTokenAmount(plan.balance, plan.tokenIn)} {tokenIn?.symbol ?? ''}
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 rounded-2xl bg-white/[0.03] px-4 py-3 text-xs sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 rounded-2xl bg-[#f3eddf] px-4 py-3 text-xs sm:grid-cols-4">
         <div>
-          <div className="text-white/40">Runs</div>
-          <div className="mt-0.5 font-mono text-white/85">
+          <div className="text-[color:var(--muted)]">Runs</div>
+          <div className="mt-0.5 font-mono text-[color:var(--ink)]">
             {plan.runsCompleted.toString()} / {plan.maxRuns === 0n ? '∞' : plan.maxRuns.toString()}
           </div>
         </div>
         <div>
-          <div className="text-white/40">Next Run</div>
-          <div className="mt-0.5 text-white/85">{formatRunTime(plan.nextRunAt)}</div>
+          <div className="text-[color:var(--muted)]">Next Run</div>
+          <div className="mt-0.5 text-[color:var(--ink)]">{formatRunTime(plan.nextRunAt)}</div>
           {showCountdown && remaining !== null && remaining > 0 && (
-            <div className="mt-0.5 font-mono text-[11px] tabular-nums text-purple-200/80">
+            <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[color:var(--olive)]">
               in {formatCountdown(remaining)}
             </div>
           )}
         </div>
         <div>
-          <div className="text-white/40">Slippage / Cap</div>
-          <div className="mt-0.5 font-mono text-white/85">
+          <div className="text-[color:var(--muted)]">Slippage / Cap</div>
+          <div className="mt-0.5 font-mono text-[color:var(--ink)]">
             {plan.actionType === ActionType.DcaSwap ? `${(plan.maxSlippageBps / 100).toFixed(2)}%` : '0%'} ·{' '}
             {plan.dailyCap === 0n ? 'No cap' : `${formatTokenAmount(plan.dailyCap, plan.tokenIn)}/d`}
           </div>
         </div>
         <div>
-          <div className="text-white/40">Owner</div>
-          <div className="mt-0.5 font-mono text-white/75">{shortAddr(plan.owner)}</div>
+          <div className="text-[color:var(--muted)]">Owner</div>
+          <div className="mt-0.5 font-mono text-[color:var(--muted)]">{shortAddr(plan.owner)}</div>
         </div>
       </div>
 
@@ -434,7 +434,7 @@ export default function PlanCard({
         </div>
 
         {isOwner && plan.balance > 0n && (
-          <span className="text-[11px] text-white/40">Withdraw always works, even while paused</span>
+          <span className="text-[11px] text-[color:var(--muted)]">Withdraw always works, even while paused</span>
         )}
       </div>
     </div>

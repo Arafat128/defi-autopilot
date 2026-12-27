@@ -184,15 +184,15 @@ export default function DashboardPage() {
       <main className="space-y-8 py-8">
         {/* Hero */}
         <Reveal>
-          <section className="space-y-3 text-center">
-            <div className="glass-pill mx-auto inline-flex items-center gap-2 px-3.5 py-1 text-xs text-purple-200/85">
+          <section className="space-y-4">
+            <div className="glass-pill inline-flex items-center gap-2 px-3.5 py-1 font-mono-detail text-xs uppercase tracking-[0.12em] text-[color:var(--olive)]">
               <Shield size={13} />
               Non-Custodial · On-Chain Guardrails · Post-Quantum Ready
             </div>
-            <h1 className="font-serif-display text-4xl tracking-tight text-white sm:text-5xl">
-              Automated DeFi, <span className="italic text-purple-200/90">signed once.</span>
+            <h1 className="font-serif-display text-5xl tracking-tight text-[color:var(--ink)] sm:text-6xl">
+              Automated DeFi, <span className="italic text-[color:var(--olive)]">signed once.</span>
             </h1>
-            <p className="mx-auto max-w-2xl text-sm text-white/60">
+            <p className="max-w-2xl text-base leading-relaxed text-[color:var(--muted)]">
               Fund a recurring Qwap DCA swap or scheduled transfer once from your PQ Wallet or EOA. Every
               schedule, slippage floor, and daily cap is enforced on-chain by RecurringVault.
             </p>
@@ -202,11 +202,11 @@ export default function DashboardPage() {
         {/* Pending Vault Deployment Notice (clean public copy, zero dev jargon) */}
         {!vaultAddress && (
           <Reveal>
-            <div className="card border border-purple-300/20 text-center">
-              <div className="text-xs uppercase tracking-widest text-purple-200/75">
+            <div className="card border border-[color:var(--rule)] text-center">
+              <div className="text-xs uppercase tracking-widest text-[color:var(--olive)]/75">
                 Testnet 2 Vault Deployment Pending
               </div>
-              <p className="mx-auto mt-1.5 max-w-xl text-sm text-white/65">
+              <p className="mx-auto mt-1.5 max-w-xl text-sm text-[color:var(--muted)]">
                 The RecurringVault contract is verified and ready for QMS Testnet 2 deployment. You can
                 connect your PQ Wallet or EOA now to inspect live Qwap swap quotes and wallet balances.
               </p>
@@ -215,7 +215,7 @@ export default function DashboardPage() {
         )}
 
         {vaultPaused && (
-          <div className="card border border-amber-300/25 text-center text-sm text-amber-100">
+          <div className="card border border-[#c9b48a] text-center text-sm text-[#6a4b16]">
             Vault emergency pause is active. New executions are halted, while owner withdrawals remain open.
           </div>
         )}
@@ -224,48 +224,48 @@ export default function DashboardPage() {
         <Reveal>
           <section className="grid gap-4 sm:grid-cols-4">
             <div className="card p-5">
-              <div className="flex items-center justify-between text-xs uppercase tracking-widest text-white/40">
+              <div className="flex items-center justify-between text-xs uppercase tracking-widest text-[color:var(--muted)]">
                 Active Plans
-                <Clock size={14} className="text-purple-200/70" />
+                <Clock size={14} className="text-[color:var(--olive)]" />
               </div>
-              <div className="mt-2 font-serif-display text-3xl text-white">{address ? activeCount : '—'}</div>
+              <div className="mt-2 font-serif-display text-3xl text-[color:var(--ink)]">{address ? activeCount : '—'}</div>
             </div>
             <div className="card p-5">
-              <div className="flex items-center justify-between text-xs uppercase tracking-widest text-white/40">
+              <div className="flex items-center justify-between text-xs uppercase tracking-widest text-[color:var(--muted)]">
                 Due Now
-                <RefreshCw size={14} className="text-purple-200/70" />
+                <RefreshCw size={14} className="text-[color:var(--olive)]" />
               </div>
-              <div className="mt-2 font-serif-display text-3xl text-purple-200">{address ? dueCount : '—'}</div>
+              <div className="mt-2 font-serif-display text-3xl text-[color:var(--olive)]">{address ? dueCount : '—'}</div>
             </div>
             <div className="card p-5">
-              <div className="flex items-center justify-between text-xs uppercase tracking-widest text-white/40">
+              <div className="flex items-center justify-between text-xs uppercase tracking-widest text-[color:var(--muted)]">
                 Keeper
-                <Server size={14} className="text-purple-200/70" />
+                <Server size={14} className="text-[color:var(--olive)]" />
               </div>
-              <div className="mt-2 text-lg font-medium text-white">
+              <div className="mt-2 text-lg font-medium text-[color:var(--ink)]">
                 {keeperHealth?.ok ? (keeperHealth.dryRun ? 'Online · Dry-Run' : 'Online · Live') : 'Standby'}
               </div>
-              <div className="mt-0.5 text-[11px] text-white/40">
+              <div className="mt-0.5 text-[11px] text-[color:var(--muted)]">
                 {keeperHealth?.lastPollAt
                   ? `Last poll ${new Date(keeperHealth.lastPollAt).toLocaleTimeString()}`
                   : 'Permissionless execution'}
               </div>
             </div>
             <div className="card p-5">
-              <div className="flex items-center justify-between text-xs uppercase tracking-widest text-white/40">
+              <div className="flex items-center justify-between text-xs uppercase tracking-widest text-[color:var(--muted)]">
                 QMS Balance
-                <Coins size={14} className="text-purple-200/70" />
+                <Coins size={14} className="text-[color:var(--olive)]" />
               </div>
-              <div className="mt-2 font-mono text-xl text-white">
+              <div className="mt-2 font-mono text-xl text-[color:var(--ink)]">
                 {address ? `${formatTokenAmount(nativeQms, 18)} QMS` : '—'}
               </div>
-              <div className="mt-0.5 text-[11px] text-white/40">
+              <div className="mt-0.5 text-[11px] text-[color:var(--muted)]">
                 {vaultAddress ? (
                   <a
                     href={explorerAddressUrl(vaultAddress)}
                     target="_blank"
                     rel="noreferrer"
-                    className="underline decoration-dotted hover:text-white/75"
+                    className="underline decoration-dotted hover:text-[color:var(--muted)]"
                   >
                     Vault {vaultAddress.slice(0, 6)}…{vaultAddress.slice(-4)}
                   </a>
@@ -281,11 +281,11 @@ export default function DashboardPage() {
         {address && tokenBalances.length > 0 && (
           <Reveal>
             <section className="card flex flex-wrap items-center justify-between gap-3 py-4">
-              <span className="text-xs uppercase tracking-widest text-white/45">Allowlisted Balances</span>
+              <span className="text-xs uppercase tracking-widest text-[color:var(--muted)]">Allowlisted Balances</span>
               <div className="flex flex-wrap gap-2">
                 {tokenBalances.map((t) => (
-                  <span key={t.address} className="glass-pill px-3 py-1 font-mono text-xs text-white/80">
-                    {formatTokenAmount(t.balance, t.decimals)} <span className="text-white/45">{t.symbol}</span>
+                  <span key={t.address} className="glass-pill px-3 py-1 font-mono text-xs text-[color:var(--body,#4a4338)]">
+                    {formatTokenAmount(t.balance, t.decimals)} <span className="text-[color:var(--muted)]">{t.symbol}</span>
                   </span>
                 ))}
               </div>
@@ -303,15 +303,15 @@ export default function DashboardPage() {
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="font-serif-display text-2xl text-white">On-Chain Plans</h2>
+                <h2 className="font-serif-display text-2xl text-[color:var(--ink)]">On-Chain Plans</h2>
                 {visibleCounting.length > 0 && (
                   <span
                     className={`badge inline-flex items-center gap-1.5 tabular-nums ${
                       visibleSoonestRemaining !== null && visibleSoonestRemaining <= 0
-                        ? 'border border-emerald-300/30 bg-emerald-400/15 text-emerald-100'
+                        ? 'border border-emerald-300/30 bg-[#e5edd6] text-[color:var(--olive-deep)]'
                         : visibleSoonestUrgent
-                          ? 'border border-amber-300/30 bg-amber-400/15 text-amber-100'
-                          : 'border border-purple-300/20 bg-purple-400/10 text-purple-100'
+                          ? 'border border-[#c9b48a] bg-[#f3e6c8] text-[#6a4b16]'
+                          : 'border border-[color:var(--rule)] bg-[#efe7d7] text-[color:var(--olive-deep)]'
                     }`}
                     role="timer"
                     title="Soonest next run among active plans"
@@ -320,12 +320,12 @@ export default function DashboardPage() {
                       <span className="relative flex h-2 w-2" aria-hidden="true">
                         <span
                           className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
-                            visibleSoonestRemaining !== null && visibleSoonestRemaining <= 0 ? 'bg-emerald-300' : 'bg-amber-300'
+                            visibleSoonestRemaining !== null && visibleSoonestRemaining <= 0 ? 'bg-[color:var(--olive)]' : 'bg-[#b0893e]'
                           }`}
                         />
                         <span
                           className={`relative inline-flex h-2 w-2 rounded-full ${
-                            visibleSoonestRemaining !== null && visibleSoonestRemaining <= 0 ? 'bg-emerald-300' : 'bg-amber-300'
+                            visibleSoonestRemaining !== null && visibleSoonestRemaining <= 0 ? 'bg-[color:var(--olive)]' : 'bg-[#b0893e]'
                           }`}
                         />
                       </span>
@@ -344,7 +344,7 @@ export default function DashboardPage() {
               </div>
               <div className="flex items-center gap-2">
                 {address && (
-                  <span className="badge border border-purple-300/20 bg-purple-400/10 text-purple-100">
+                  <span className="badge border border-[color:var(--rule)] bg-[#efe7d7] text-[color:var(--olive-deep)]">
                     {myPlans.length} {myPlans.length === 1 ? 'plan' : 'plans'}
                   </span>
                 )}
@@ -361,22 +361,22 @@ export default function DashboardPage() {
             </div>
 
             {!vaultAddress ? (
-              <div className="card py-8 text-center text-sm text-white/45">
+              <div className="card py-8 text-center text-sm text-[color:var(--muted)]">
                 Plans will appear here once RecurringVault is deployed on QMS Testnet 2.
               </div>
             ) : !address ? (
               <div className="card flex flex-col items-center gap-3 py-10 text-center" data-testid="connect-prompt">
-                <span className="glass-pill inline-flex h-11 w-11 items-center justify-center text-purple-200">
+                <span className="glass-pill inline-flex h-11 w-11 items-center justify-center text-[color:var(--olive)]">
                   <Wallet size={20} />
                 </span>
-                <div className="font-serif-display text-xl text-white">Connect your wallet to view your plans</div>
-                <p className="mx-auto max-w-md text-sm text-white/55">
+                <div className="font-serif-display text-xl text-[color:var(--ink)]">Connect your wallet to view your plans</div>
+                <p className="mx-auto max-w-md text-sm text-[color:var(--muted)]">
                   Your recurring plans are private to your wallet. Connect MetaMask, PQ Wallet, or another
                   browser wallet to view and manage the plans you created.
                 </p>
               </div>
             ) : visiblePlans.length === 0 ? (
-              <div className="card py-8 text-center text-sm text-white/45" data-testid="no-plans">
+              <div className="card py-8 text-center text-sm text-[color:var(--muted)]" data-testid="no-plans">
                 {!plansLoaded && loading
                   ? 'Loading your plans…'
                   : 'No plans yet for this wallet. Use the builder above to create your first recurring schedule.'}
