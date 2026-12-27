@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QMS Recurring Agent — Autonomous Non-Custodial DeFi Autopilot for QMS</title>
+  <meta name="description" content="Non-custodial recurring DCA swaps and scheduled transfers on QMS Testnet 2, built natively for PQ Wallet post-quantum smart accounts and EOAs.">
+  <meta name="theme-color" content="#F6F1E7">
+  <meta property="og:title" content="QMS Recurring Agent — Non-Custodial DeFi Autopilot for QMS">
+  <meta property="og:description" content="Sign once to automate recurring DCA swaps and scheduled ERC-20 transfers on QMS Testnet 2 with on-chain spend caps and slippage guardrails.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="wrap">
+  <nav class="top" aria-label="Primary">
+    <a class="brand" href="#overview">
+      <img src="/logo-mark.svg" alt="QMS Recurring Agent logo" width="36" height="36">
+      QMS Recurring Agent
+    </a>
+    <div class="navc" id="navc">
+      <a class="on" href="#overview">Overview</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#contracts">Contracts</a>
+      <a href="#roadmap">Roadmap</a>
+    </div>
+    <div class="navr">
+      <span class="net"><i class="dot"></i><span id="live-indicator">QMS Testnet 2</span></span>
+      <a class="cta" href="https://qms-recurring-dashboard.vercel.app" target="_blank" rel="noopener">Launch App ↗</a>
+      <button class="btn p menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="navc">Menu</button>
+    </div>
+    <div class="jump">
+      <label class="sr" for="jump" style="position:absolute;width:1px;height:1px;overflow:hidden">Jump to a section or contract</label>
+      <input id="jump" type="search" placeholder="Search sections, contracts…" autocomplete="off">
+      <div class="jump-results" id="jump-results" role="listbox"></div>
+    </div>
+  </nav>
+
+  <main>
+    <section class="hero" id="overview">
+      <div>
+        <div class="issue"><i></i>Autonomous non-custodial DeFi autopilot</div>
+        <h1>
+          <span class="rise"><span>Set the plan.</span></span>
+          <span class="rise"><span>Sign it <em>once.</em></span></span>
+          <span class="rise"><span>Let it recur.</span></span>
+        </h1>
+        <p class="lead">Non-custodial recurring DCA swaps and scheduled ERC-20 transfers, enforced on-chain by RecurringVault. One signature preserves your post-quantum LMS leaves while the keeper runs every cycle.</p>
+        <div class="actions">
+          <a class="btn p" href="https://qms-recurring-dashboard.vercel.app" target="_blank" rel="noopener">Launch Dashboard →</a>
+          <a class="btn s" href="https://testnet.qmsscan.io/address/0xB03A8E2d5F82Bd5582846028B62Eb8b5770EFEAf" target="_blank" rel="noopener">View Vault on Scan ↗</a>
+        </div>
+      </div>
+      <div class="receipt">
+        <div class="paper">
+          <div class="rh">
+            <div>
+              <div class="t">Plan receipt</div>
+              <small>RecurringVault · example plan</small>
+            </div>
+            <div class="stamp">Signed once</div>
+          </div>
+          <div class="rl"><span>Action</span><b>DCA Swap · Qwap DEX</b></div>
+          <div class="rl"><span>Wallets</span><b>PQ Wallet + EOA</b></div>
+          <div class="rl"><span>Minimum interval</span><b>60 seconds</b></div>
+          <div class="rl"><span>Slippage ceiling</span><b>10% (1000 bps)</b></div>
+          <div class="rl"><span>Spend protection</span><b>Rolling 24h cap</b></div>
+          <div class="cmp">
+            <div class="h">LMS leaves used over 12 executions · model</div>
+            <div class="crow"><span>Sign each run</span><div class="ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><b>12</b></div>
+            <div class="crow"><span>Sign once</span><div class="ticks one"><i></i><i class="off"></i><i class="off"></i><i class="off"></i><i class="off"></i><i class="off"></i><i class="off"></i><i class="off"></i><i class="off"></i><i class="off"></i><i class="off"></i><i class="off"></i></div><b>1</b></div>
+          </div>
+          <div class="rf">Illustrative example · model, not user stats</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="band" aria-label="Live QMS Testnet 2 figures">
+      <div><b data-stat="plans">—</b><small>On-chain plans on Testnet 2</small></div>
+      <div><b data-stat="runs">—</b><small>Automated keeper runs</small></div>
+      <div><b data-stat="split">—</b><small>EOA plans + PQ Wallet plans</small></div>
+      <div><b>19480</b><small>QMS Testnet 2 chain ID</small></div>
+    </div>
+
+    <section class="sec" id="quick-access">
+      <div class="sech">
+        <div class="kicker">Overview</div>
+        <div>
+          <h2>Live vault, <em>open</em> contracts.</h2>
+          <p class="lede">Non-custodial recurring DCA swaps and scheduled ERC-20 transfers, enforced on-chain by RecurringVault.</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        <article class="card olive">
+          <div class="chead"><span>Quick Access</span></div>
+          <p style="margin-top:14px">Launch the dashboard, inspect the vault, or read the source.</p>
+          <div class="rows" style="margin-top:12px">
+            <div class="r"><a class="lnk" href="https://qms-recurring-dashboard.vercel.app" target="_blank" rel="noopener">Launch Dashboard</a></div>
+            <div class="r"><a class="lnk" href="https://testnet.qmsscan.io/address/0xB03A8E2d5F82Bd5582846028B62Eb8b5770EFEAf" target="_blank" rel="noopener">View Vault on Scan</a></div>
+            <div class="r"><a class="lnk" href="https://github.com/Arafat128/defi-autopilot" target="_blank" rel="noopener">Read GitHub Repo</a></div>
+            <div class="r"><a class="lnk" href="https://t.me/qmsrecurringagent" target="_blank" rel="noopener">Join Telegram</a></div>
+          </div>
+        </article>
+        <article class="card" id="contracts-mini">
+          <div class="chead"><span>Deployed Contracts</span><span>Testnet 2</span></div>
+          <div class="rows">
+            <div class="r"><span>Recurring Vault</span><a class="lnk" href="https://testnet.qmsscan.io/address/0xB03A8E2d5F82Bd5582846028B62Eb8b5770EFEAf" target="_blank" rel="noopener">0xB03A…FEAf ↗</a></div>
+            <div class="r"><span>Keeper Relayer</span><a class="lnk" href="https://testnet.qmsscan.io/address/0xaD79C351fd0Eaa737f765fCf17eDbbD71710a9Ac" target="_blank" rel="noopener">0xaD79…0a9Ac ↗</a></div>
+            <div class="r"><span>Qwap Router</span><a class="lnk" href="https://testnet.qmsscan.io/address/0x59Ca63b6C1e0B42377edB27d93AA9c1a211f1cb1" target="_blank" rel="noopener">0x59Ca…1cb1 ↗</a></div>
+          </div>
+        </article>
+      </div>
+      <div class="grid-2" style="margin-top:16px">
+        <article class="card">
+          <div class="chead"><span>Safety Invariants</span><span>On-chain</span></div>
+          <div class="rows">
+            <div class="r"><span>Non-custodial escrow</span><a class="lnk" href="#security">Spec ↗</a></div>
+            <div class="r"><span>Rolling 24h cap</span><a class="lnk" href="#security">Spec ↗</a></div>
+            <div class="r"><span>Slippage bounds</span><a class="lnk" href="#security">Spec ↗</a></div>
+            <div class="r"><span>Unconditional exit</span><a class="lnk" href="#security">Spec ↗</a></div>
+          </div>
+        </article>
+        <article class="card sand">
+          <div class="chead"><span>Leaf Savings</span><span>Weekly / leaf model</span></div>
+          <div id="leaf-chart" style="margin-top:10px"></div>
+          <div class="legend"><span><i class="sw" style="background:#253B1A;border-radius:50%"></i>Vault · 1 signature</span><span><i class="sw" style="background:transparent;border:1px solid #253B1A;border-radius:50%"></i>If signed each run</span></div>
+          <p class="muted" style="margin-top:10px;font-size:14px">Model, not user stats: signing every run burns one LMS leaf per execution. RecurringVault locks the plan with one signature, so later keeper runs do not consume more leaves.</p>
+        </article>
+      </div>
+      <div class="grid-3" style="margin-top:16px">
+        <article class="card">
+          <div class="chead"><span>Core Modes</span></div>
+          <div class="mode-grid" id="mode-grid">
+            <button class="mode on" type="button" data-detail="DCA swaps route through Qwap DEX with an owner-authorized keeper and a nonzero off-chain quote hint.">DCA Swap</button>
+            <button class="mode" type="button" data-detail="Scheduled ERC-20 sends pay a locked recipient. Once due, any caller can trigger a recurring send.">Scheduled Send</button>
+            <button class="mode" type="button" data-detail="PQ Wallet connects through EIP-6963. One plan signature avoids burning a one-time LMS leaf on every cycle.">PQ Wallet</button>
+            <button class="mode" type="button" id="mode-eoa" data-detail="Any standard EOA can fund a plan.">EOA Wallet</button>
+            <button class="mode" type="button" data-detail="Each plan locks a rolling 24-hour dailyCap, plus optional maxRuns and expiresAt.">Rolling Cap</button>
+            <button class="mode" type="button" data-detail="Only plan.owner can withdraw or cancel, even if the plan or the vault is paused.">Instant Exit</button>
+          </div>
+          <p class="muted" id="mode-detail" style="margin-top:12px">DCA swaps route through Qwap DEX with an owner-authorized keeper and a nonzero off-chain quote hint.</p>
+        </article>
+        <article class="card">
+          <div class="chead"><span>Keeper Schedule</span><span>Execution density</span></div>
+          <div class="legend">
+            <span><i class="sw" style="background:#e8dfcf"></i>Idle</span>
+            <span><i class="sw" style="background:#d8c9a4"></i>1 run</span>
+            <span><i class="sw" style="background:#8ea56a"></i>2 runs</span>
+            <span><i class="sw" style="background:#3f542c"></i>Peak</span>
+          </div>
+          <div class="heat">
+            <div class="heat-y"><div>00</div><div>04</div><div>08</div><div>12</div><div>16</div><div>20</div></div>
+            <div class="heat-grid" id="heat" aria-hidden="true"></div>
+          </div>
+          <div class="heat-x"><div></div><div class="days"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div></div>
+          <p class="muted" style="margin-top:10px;font-size:13px">Illustrative schedule density for a keeper that polls every 15 seconds. Not a record of individual user activity.</p>
+        </article>
+        <article class="card">
+          <div class="chead"><span>Live Testnet Metrics</span><span>QMS Testnet 2</span></div>
+          <div class="rows">
+            <div class="leaf-row"><span>EOA plans</span><b data-stat="eoaPlans2">—</b></div>
+            <div class="leaf-row"><span>PQ Wallet plans</span><b data-stat="pqPlans2">—</b></div>
+            <div class="leaf-row"><span>Keeper runs</span><b data-stat="runs2">—</b></div>
+          </div>
+          <p class="muted" id="metrics-note" style="margin-top:12px;font-size:13px">Live totals load from QMS Testnet 2. Chain ID 19480.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="sec" id="how-it-works">
+      <div class="sech">
+        <div class="kicker">How it works</div>
+        <div>
+          <h2>Three steps, <em>one</em> signature.</h2>
+          <p class="lede">Post-quantum LMS signatures use one-time Merkle leaves. RecurringVault lets you lock a recurring strategy with one signature so the keeper executes every cycle without touching your keys or funds.</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        <article class="card reveal">
+          <div class="chead"><span>Sign every cycle</span><span>Manual PQ Wallet</span></div>
+          <h3>One leaf per recurring run</h3>
+          <p>If the owner signs each scheduled swap or transfer, every transaction consumes another one-time LMS leaf.</p>
+          <div class="rows" style="margin-top:8px">
+            <div class="leaf-row"><span>1 execution</span><b>01 leaf</b></div>
+            <div class="leaf-row"><span>6 executions</span><b>06 leaves</b></div>
+            <div class="leaf-row"><span>12 executions</span><b>12 leaves</b></div>
+          </div>
+        </article>
+        <article class="card sand reveal">
+          <div class="chead"><span>Sign once</span><span>RecurringVault escrow</span></div>
+          <h3>One signature locks the plan</h3>
+          <p>The owner funds a plan and locks its interval, daily cap, and slippage bounds on-chain. The keeper then executes due runs without using the owner’s LMS key state.</p>
+          <div class="rows" style="margin-top:8px">
+            <div class="leaf-row"><span>1 execution</span><b>01 leaf</b></div>
+            <div class="leaf-row"><span>6 executions</span><b>01 leaf</b></div>
+            <div class="leaf-row"><span>12 executions</span><b>01 leaf</b></div>
+          </div>
+        </article>
+      </div>
+      <div class="steps" style="margin-top:36px">
+        <article class="step reveal">
+          <div class="n">01</div>
+          <div>
+            <h3>Connect wallet</h3>
+            <p>Open the <a class="lnk" href="https://qms-recurring-dashboard.vercel.app" target="_blank" rel="noopener">live dashboard</a> and connect with <a class="lnk" href="https://qms-pq-wallet.vercel.app" target="_blank" rel="noopener">PQ Wallet</a> (EIP-6963) or any standard EVM wallet on QMS Testnet 2 (Chain ID 19480).</p>
+          </div>
+          <div class="aside"><b>Supported</b>PQAccountV2 smart accounts<br>Standard EVM wallets (EOA)</div>
+        </article>
+        <article class="step reveal">
+          <div class="n">02</div>
+          <div>
+            <h3>Configure and fund</h3>
+            <p>Choose DCA Swap via Qwap DEX or Recurring Send, select an allowlisted token, set interval, daily cap, max runs and slippage limit, then approve and sign once.</p>
+          </div>
+          <div class="aside"><b>Tokens via Qwap</b>WQMS · USDC · USDT<br>WETH · WBTC</div>
+        </article>
+        <article class="step reveal">
+          <div class="n">03</div>
+          <div>
+            <h3>Track executions</h3>
+            <p>Watch live countdown timers and on-chain execution events in the dashboard. Pause, top up, cancel, or withdraw remaining plan funds at any time.</p>
+          </div>
+          <div class="aside"><b>Always yours</b>Only plan.owner can pause,<br>cancel or withdraw.</div>
+        </article>
+      </div>
+    </section>
+
+    <section class="sec" id="architecture">
+      <div class="sech">
+        <div class="kicker">Architecture</div>
+        <div>
+          <h2>From one signature to <em>execution.</em></h2>
+          <p class="lede">Select a stage to trace how a one-time wallet signature turns into autonomous, guarded on-chain execution on QMS Testnet 2.</p>
+        </div>
+      </div>
+      <div class="flow" id="flow">
+        <button class="card on" type="button" data-stage="0"><div class="chead"><span>Schedule &amp; policy</span><span>01</span></div><h3>One-time signature</h3></button>
+        <button class="card" type="button" data-stage="1"><div class="chead"><span>RecurringVault</span><span>02</span></div><h3>Policy and escrow</h3></button>
+        <button class="card" type="button" data-stage="2"><div class="chead"><span>Keeper monitor</span><span>03</span></div><h3>Quote and relay</h3></button>
+        <button class="card" type="button" data-stage="3"><div class="chead"><span>QMS execution</span><span>04</span></div><h3>Atomic swap or send</h3></button>
+      </div>
+      <article class="card" id="flow-detail" style="margin-top:16px">
+        <div class="chead"><span id="fd-kicker">Stage 01 / 04 · PQ Wallet or EOA</span><span id="fd-pill">Schedule &amp; policy</span></div>
+        <h3 id="fd-title">One-Time Plan Signature &amp; Funding</h3>
+        <p id="fd-desc">The user connects PQ Wallet (EIP-6963) or an EOA in the dashboard, sets the interval, amount per run, daily cap, max runs, and slippage ceiling, and signs createPlan() once.</p>
+        <div class="grid-3" style="margin-top:16px">
+          <div><div class="kicker" id="fd-l1">Action Types</div><div id="fd-v1">DcaSwap / RecurringSend</div></div>
+          <div><div class="kicker" id="fd-l2">Min Interval</div><div id="fd-v2">60 seconds</div></div>
+          <div><div class="kicker" id="fd-l3">Wallet Support</div><div id="fd-v3">PQAccountV2 + EOA</div></div>
+        </div>
+      </article>
+
+      <div class="grid-2" style="margin-top:16px" id="security">
+        <article class="card">
+          <div class="chead"><span>On-chain contract guardrails</span><span>Solidity 0.8.28</span></div>
+          <div class="rows">
+            <div class="r"><span>Vault contract</span><span>RecurringVault.sol (Solidity 0.8.28)</span></div>
+            <div class="r"><span>Interval floor</span><span>MIN_INTERVAL_SECONDS = 60s</span></div>
+            <div class="r"><span>Slippage ceiling</span><span>MAX_SLIPPAGE_BPS = 1000 (10%)</span></div>
+            <div class="r"><span>Spend protection</span><span>Rolling 24h dailyCap + maxRuns + expiresAt</span></div>
+            <div class="r"><span>DCA MEV defense</span><span>authorizedKeepers + nonzero minAmountOutHint</span></div>
+            <div class="r"><span>Token &amp; reentrancy</span><span>ReentrancyGuard · SafeERC20 · 0-approval reset</span></div>
+          </div>
+        </article>
+        <article class="card">
+          <div class="chead"><span>Live QMS Testnet 2 telemetry</span><span>Chain 19480</span></div>
+          <p class="muted" style="margin-top:10px">Measured directly from RecurringVault on QMS Testnet 2, including live automated runs executed for a deployed PQAccountV2 smart account.</p>
+          <div class="rows">
+            <div class="leaf-row"><span>On-chain plans created</span><b data-stat="plans">—</b></div>
+            <div class="leaf-row"><span>Automated runs completed</span><b data-stat="runs">—</b></div>
+            <div class="leaf-row"><span>Vault transactions</span><b data-stat="vaultTx">—</b></div>
+            <div class="leaf-row"><span>Keeper poll cadence</span><b>15s</b></div>
+            <div class="leaf-row"><span>Unique plan owners</span><b data-stat="owners2">—</b></div>
+          </div>
+        </article>
+      </div>
+
+      <div class="grid-2" style="margin-top:16px">
+        <article class="card">
+          <div class="chead"><span>Security model</span><span>Non-custodial</span></div>
+          <div class="rows">
+            <div class="r" style="display:block"><strong>Non-custodial plan escrow</strong><p class="muted">Each plan’s balance is tracked per plan inside RecurringVault. Keepers can only invoke execute() when a plan is active and due; they cannot redirect tokens, modify amounts, or change recipients.</p></div>
+            <div class="r" style="display:block"><strong>DCA sandwich &amp; slippage defense</strong><p class="muted">DCA swaps restrict execution to plan.owner or owner-authorized keepers supplying a nonzero pre-trade minAmountOutHint from an off-chain Qwap quote, cross-checked against maxSlippageBps.</p></div>
+            <div class="r" style="display:block"><strong>Unconditional owner exit</strong><p class="muted">withdrawPlan() and cancelPlan() are callable solely by plan.owner and remain available even if a plan is paused or the global vault emergency pause is active.</p></div>
+            <div class="r" style="display:block"><strong>Hardened contract primitives</strong><p class="muted">Built on OpenZeppelin ReentrancyGuard, Ownable2Step, Pausable, and SafeERC20 (forceApprove reset to 0 after every swap), with balance-delta accounting and Foundry MEV regression tests.</p></div>
+          </div>
+        </article>
+        <article class="card">
+          <div class="chead"><span>Capabilities</span><span>PQ Wallet native</span></div>
+          <div class="rows">
+            <div class="r" style="display:block"><strong>Sign once, save LMS leaves</strong><p class="muted">Connect PQ Wallet (EIP-6963) or a standard EOA to fund a plan and lock its schedule, daily cap, and slippage bounds on-chain.</p></div>
+            <div class="r" style="display:block"><strong>DCA swaps &amp; scheduled sends</strong><p class="muted">Automate recurring token purchases routed through Qwap DEX (WQMS, USDC, USDT, WETH, WBTC) or schedule recurring ERC-20 payouts with intervals down to 60 seconds.</p></div>
+            <div class="r" style="display:block"><strong>MEV &amp; slippage defense</strong><p class="muted">DCA executions require an owner-authorized keeper to supply a nonzero off-chain Qwap quote hint, validated on-chain against maxSlippageBps and atomic nextRunAt updates.</p></div>
+            <div class="r" style="display:block"><strong>Unconditional owner exit</strong><p class="muted">Keepers never hold custody and cannot alter tokens, amounts, or recipients. Only plan.owner can pause, resume, cancel, or call withdrawPlan(), even if the vault is paused.</p></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="sec" id="contracts">
+      <div class="sech">
+        <div class="kicker">Contracts</div>
+        <div>
+          <h2>Documentation</h2>
+          <p class="lede">Quickstart workflow, on-chain rule and keeper mechanics, verified QMS Testnet 2 contract addresses, and the non-custodial security model.</p>
+        </div>
+      </div>
+      <div class="tabs" role="tablist">
+        <button class="tab on" type="button" data-tab="quick">Quickstart</button>
+        <button class="tab" type="button" data-tab="rules">Rule &amp; Keeper Mechanics</button>
+        <button class="tab" type="button" data-tab="contracts">Contracts &amp; RPC</button>
+      </div>
+      <div class="panel on" id="tab-quick">
+        <div class="grid-3">
+          <article class="card"><div class="chead"><span>Step 01</span></div><h3>Connect wallet</h3><p>Open the live dashboard and connect PQ Wallet or an EOA on QMS Testnet 2.</p></article>
+          <article class="card"><div class="chead"><span>Step 02</span></div><h3>Configure &amp; fund plan</h3><p>Pick DCA Swap or Recurring Send, set the locked rules, then approve and sign once.</p></article>
+          <article class="card sand"><div class="chead"><span>Step 03</span></div><h3>Track live executions</h3><p>Follow countdowns and execution events, and exit whenever you choose.</p></article>
+        </div>
+        <article class="card" style="margin-top:16px">
+          <div class="chead"><span>Self-host keeper worker &amp; dashboard</span><button class="copy" type="button" data-copy="host">Copy</button></div>
+          <pre id="host">git clone https://github.com/Arafat128/defi-autopilot.git
+cd defi-autopilot
+npm install
+# Run smart contract unit &amp; MEV regression tests (Foundry)
+npm run test:contracts
+# Start the viem keeper worker (health endpoint on :4010/health)
+npm run worker
+# Start the Next.js dashboard
+npm run dev</pre>
+        </article>
+      </div>
+      <div class="panel" id="tab-rules">
+        <article class="card">
+          <div class="chead"><span>On-chain plan parameters &amp; keeper execution</span><button class="copy" type="button" data-copy="iface">Copy</button></div>
+          <p class="muted" style="margin-top:10px">Plans are created via createPlan(CreatePlanParams) on RecurringVault. For DCA swaps, authorized keepers quote Qwap off-chain before submitting execute(planId, minAmountOutHint); recurring ERC-20 sends are permissionless and can be triggered by any caller once due.</p>
+          <pre id="iface">struct CreatePlanParams {
+  ActionType actionType;      // DcaSwap (0) or RecurringSend (1)
+  address tokenIn;            // Allowlisted ERC-20 input token
+  address tokenOut;           // Target token (for DcaSwap)
+  address recipient;          // Destination wallet for swap output / send
+  uint256 amountPerRun;       // Exact input amount per scheduled run
+  uint256 intervalSeconds;    // Minimum 60 seconds
+  uint256 startAt;            // First execution timestamp
+  uint256 maxRuns;            // Optional run cap (0 = unlimited)
+  uint256 expiresAt;          // Optional expiry timestamp (0 = no expiry)
+  uint16 maxSlippageBps;      // Up to 1000 bps (10.0%)
+  uint256 dailyCap;           // Rolling 24-hour spend limit
+  address[] swapPath;         // Qwap router path [tokenIn, ..., tokenOut]
+  uint256 initialFunding;     // Initial ERC-20 escrow deposit
+}
+// Executed by authorized keeper (DCA) or any caller (RecurringSend)
+function execute(uint256 planId, uint256 minAmountOutHint) external;</pre>
+        </article>
+      </div>
+      <div class="panel" id="tab-contracts">
+        <article class="card" id="contract-list">
+          <div class="chead"><span>Verified QMS Testnet 2 contracts &amp; network</span><span>Chain ID 19480 / 0x4c18</span></div>
+          <div class="rows">
+            <div class="r"><span>RecurringVault</span><a class="addr" href="https://testnet.qmsscan.io/address/0xB03A8E2d5F82Bd5582846028B62Eb8b5770EFEAf" target="_blank" rel="noopener">0xB03A8E2d5F82Bd5582846028B62Eb8b5770EFEAf</a><button class="copy" type="button" data-copy-text="0xB03A8E2d5F82Bd5582846028B62Eb8b5770EFEAf">Copy</button></div>
+            <div class="r"><span>Authorized Keeper</span><a class="addr" href="https://testnet.qmsscan.io/address/0xaD79C351fd0Eaa737f765fCf17eDbbD71710a9Ac" target="_blank" rel="noopener">0xaD79C351fd0Eaa737f765fCf17eDbbD71710a9Ac</a><button class="copy" type="button" data-copy-text="0xaD79C351fd0Eaa737f765fCf17eDbbD71710a9Ac">Copy</button></div>
+            <div class="r"><span>Qwap Router</span><a class="addr" href="https://testnet.qmsscan.io/address/0x59Ca63b6C1e0B42377edB27d93AA9c1a211f1cb1" target="_blank" rel="noopener">0x59Ca63b6C1e0B42377edB27d93AA9c1a211f1cb1</a><button class="copy" type="button" data-copy-text="0x59Ca63b6C1e0B42377edB27d93AA9c1a211f1cb1">Copy</button></div>
+            <div class="r"><span>Qwap Factory</span><a class="addr" href="https://testnet.qmsscan.io/address/0x2654735749D263ae355565a448d75c7D4184646b" target="_blank" rel="noopener">0x2654735749D263ae355565a448d75c7D4184646b</a><button class="copy" type="button" data-copy-text="0x2654735749D263ae355565a448d75c7D4184646b">Copy</button></div>
+            <div class="r"><span>PQAccountV2Factory</span><a class="addr" href="https://testnet.qmsscan.io/address/0xc0e3F6e65979466694C74e10A09019a3279ded21" target="_blank" rel="noopener">0xc0e3F6e65979466694C74e10A09019a3279ded21</a><button class="copy" type="button" data-copy-text="0xc0e3F6e65979466694C74e10A09019a3279ded21">Copy</button></div>
+            <div class="r"><span>EntryPoint v0.7</span><a class="addr" href="https://testnet.qmsscan.io/address/0x0000000071727De22E5E9d8BAf0edAc6f37da032" target="_blank" rel="noopener">0x0000000071727De22E5E9d8BAf0edAc6f37da032</a><button class="copy" type="button" data-copy-text="0x0000000071727De22E5E9d8BAf0edAc6f37da032">Copy</button></div>
+            <div class="r"><span>WQMS Token</span><a class="addr" href="https://testnet.qmsscan.io/address/0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34" target="_blank" rel="noopener">0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34</a><button class="copy" type="button" data-copy-text="0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34">Copy</button></div>
+            <div class="r"><span>USDC / USDT</span><span class="addr"><a href="https://testnet.qmsscan.io/address/0xDd4D61DF875cc613E1372c78827a5F4C2741bf11" target="_blank" rel="noopener">0xDd4D…bf11</a> · <a href="https://testnet.qmsscan.io/address/0x5D1386fC130143F92511bC2D18124D3E414ed429" target="_blank" rel="noopener">0x5D13…d429</a></span><button class="copy" type="button" data-copy-text="0xDd4D61DF875cc613E1372c78827a5F4C2741bf11">Copy USDC</button></div>
+            <div class="r"><span>WETH / WBTC</span><span class="addr"><a href="https://testnet.qmsscan.io/address/0x43D7c8434A5290a32C8725224870ad6f85132a31" target="_blank" rel="noopener">0x43D7…2a31</a> · <a href="https://testnet.qmsscan.io/address/0x5eBfE302200a5b22E182a5C0D10444Fe44b2A678" target="_blank" rel="noopener">0x5eBf…A678</a></span><button class="copy" type="button" data-copy-text="0x43D7c8434A5290a32C8725224870ad6f85132a31">Copy WETH</button></div>
+            <div class="r"><span>QMS Testnet 2 RPC</span><span class="addr">https://rpc.testnet.qms.finance</span><button class="copy" type="button" data-copy-text="https://rpc.testnet.qms.finance">Copy</button></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="sec" id="roadmap">
+      <div class="sech">
+        <div class="kicker">Roadmap</div>
+        <div>
+          <h2>Ninety days, <em>then</em> mainnet.</h2>
+          <p class="lede">From live QMS Testnet 2 recurring execution to deeper PQ Wallet integration and decentralized mainnet automation.</p>
+        </div>
+      </div>
+      <div class="grid-4 road">
+        <article class="card olive reveal">
+          <div class="chead"><span>01 / Shipped</span><span>Live</span></div>
+          <h3>Testnet foundation</h3>
+          <p>Live on Testnet 2</p>
+          <ul>
+            <li>RecurringVault deployed and verified live on QMS Testnet 2</li>
+            <li>Autonomous viem keeper worker with Qwap quoting, backoff and health checks</li>
+            <li>Next.js dashboard with live countdowns and event telemetry</li>
+            <li>Verified automated runs for both PQAccountV2 smart accounts and EOAs</li>
+          </ul>
+        </article>
+        <article class="card sand reveal">
+          <div class="chead"><span>02 / Days 1–30</span><span>Next</span></div>
+          <h3>PQ Wallet signing</h3>
+          <p>Integration and UX</p>
+          <ul>
+            <li>Native PQ Wallet ERC-4337 session-key and recurring-rule signing</li>
+            <li>One-click plan templates, simulation previews and webhook alerts</li>
+          </ul>
+        </article>
+        <article class="card reveal">
+          <div class="chead"><span>03 / Days 31–60</span><span>Planned</span></div>
+          <h3>Strategies and gas</h3>
+          <p>Richer automation</p>
+          <ul>
+            <li>Multi-pair DCA, auto-rebalance and scheduled payroll</li>
+            <li>Gas-sponsored keeper execution via ERC-4337 paymaster integration</li>
+          </ul>
+        </article>
+        <article class="card reveal">
+          <div class="chead"><span>04 / Days 61–90</span><span>Planned</span></div>
+          <h3>Hardening and scale</h3>
+          <p>Mainnet prep</p>
+          <ul>
+            <li>Independent external smart contract and keeper security audit</li>
+            <li>Decentralized multi-keeper execution network with fee incentives</li>
+            <li>Mobile execution notifications and PQ Wallet Mobile companion support</li>
+            <li>QMS Mainnet production deployment and ecosystem dApp SDK</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="sec" id="faq">
+      <div class="sech">
+        <div class="kicker">FAQ</div>
+        <div>
+          <h2>Questions</h2>
+          <p class="lede">Answers on security, keepers and PQ Wallet.</p>
+        </div>
+      </div>
+      <article class="card faq">
+        <details open>
+          <summary>Why build a recurring DeFi vault specifically for PQ Wallet and QMS? <span>+</span></summary>
+          <p>Post-quantum LMS signatures in PQAccountV2.2 consume a one-time Merkle leaf on every transaction. Signing every recurring swap manually would burn leaves quickly. RecurringVault lets you sign once to fund a plan and lock its rules on-chain while keepers execute each scheduled run without touching your LMS key state.</p>
+        </details>
+        <details>
+          <summary>Can the autonomous keeper ever steal or redirect my funds? <span>+</span></summary>
+          <p>No. Funds stay escrowed inside RecurringVault under your plan ID. Keepers hold only a low-balance gas wallet and can only trigger execute() when block.timestamp &gt;= nextRunAt. Tokens, amounts, swap paths, daily caps, and recipients are locked by you on-chain and cannot be altered by any keeper.</p>
+        </details>
+        <details>
+          <summary>How does DCA slippage and sandwich protection work? <span>+</span></summary>
+          <p>Before triggering a DCA swap, the authorized keeper fetches a live off-chain quote from the Qwap router and submits a nonzero minAmountOutHint. On-chain, RecurringVault enforces both that hint and your configured maxSlippageBps (capped at 10%), advances nextRunAt atomically to prevent double execution, and resets token approvals to zero immediately after each swap.</p>
+        </details>
+        <details>
+          <summary>What happens if I want my funds back or the vault is paused? <span>+</span></summary>
+          <p>You always retain unconditional exit. Only plan.owner can call withdrawPlan() or cancelPlan(), and both functions succeed even when your individual plan or the global vault emergency pause is active.</p>
+        </details>
+        <details>
+          <summary>Which tokens and wallets are supported on QMS Testnet 2? <span>+</span></summary>
+          <p>The dashboard supports PQ Wallet via EIP-6963 multi-wallet discovery as well as standard injected EVM wallets (EOAs). Allowlisted QMS Testnet 2 tokens include WQMS, USDC, USDT, WETH, and WBTC routed through Qwap DEX.</p>
+        </details>
+        <details>
+          <summary>Is QMS Recurring Agent open source? <span>+</span></summary>
+          <p>Yes. The Solidity contracts, Foundry test suite, viem keeper worker, and Next.js dashboard are all open source under the <a class="lnk" href="https://github.com/Arafat128/defi-autopilot/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a> on GitHub so anyone can inspect, audit, or self-host their own keeper.</p>
+        </details>
+      </article>
+    </section>
+
+    <section class="ctaend">
+      <div class="ring"></div>
+      <div class="ring2"></div>
+      <div>
+        <h2>Start a recurring plan <em>today.</em></h2>
+        <p>Keepers never hold custody and cannot alter tokens, amounts, or recipients. You can exit whenever you choose.</p>
+      </div>
+      <a class="btn" href="https://qms-recurring-dashboard.vercel.app" target="_blank" rel="noopener">Launch Dashboard →</a>
+    </section>
+  </main>
+
+  <footer class="site">
+    <div>
+      <h4>QMS Recurring Agent</h4>
+      <p class="muted">Autonomous recurring DeFi execution built for QMS. Non-custodial, keeper-executed, and live on QMS Testnet 2.</p>
+    </div>
+    <div>
+      <h4>Product</h4>
+      <a href="https://qms-recurring-dashboard.vercel.app" target="_blank" rel="noopener">Live Dashboard ↗</a>
+      <a href="https://github.com/Arafat128/defi-autopilot" target="_blank" rel="noopener">GitHub Repo ↗</a>
+      <a href="https://testnet.qmsscan.io/address/0xB03A8E2d5F82Bd5582846028B62Eb8b5770EFEAf" target="_blank" rel="noopener">RecurringVault on Explorer ↗</a>
+    </div>
+    <div>
+      <h4>Community</h4>
+      <a href="https://t.me/qmsrecurringagent" target="_blank" rel="noopener">Telegram Channel ↗</a>
+      <a href="https://t.me/qmsrecurringagent_chat" target="_blank" rel="noopener">Telegram Community ↗</a>
+      <a href="https://github.com/Arafat128/defi-autopilot/blob/main/LICENSE" target="_blank" rel="noopener">MIT License ↗</a>
+    </div>
+  </footer>
+  <div class="foot">
+    <span>QMS Recurring Agent · QMS Testnet 2</span>
+    <span>Chain ID 19480 · Non-custodial</span>
+    <span>© 2026 QMS Recurring Agent · MIT License</span>
+  </div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
