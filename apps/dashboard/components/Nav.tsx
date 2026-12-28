@@ -26,8 +26,8 @@ export default function Nav() {
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    <nav className="rule-nav sticky top-0 z-30 bg-[color:var(--paper)] py-5">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+    <nav className="rule-nav sticky top-0 z-30 bg-[color:var(--paper)] py-4 sm:py-5">
+      <div className="flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <div className="flex min-w-0 items-center gap-3">
           <img
             src="/logo-mark.svg"
@@ -36,7 +36,7 @@ export default function Nav() {
             height={36}
             className="h-9 w-9 shrink-0 rounded-[10px]"
           />
-          <span className="font-serif-display text-xl leading-tight tracking-tight text-[color:var(--ink)] sm:text-[26px]">
+          <span className="whitespace-nowrap font-serif-display text-[22px] leading-none tracking-tight text-[color:var(--ink)] sm:text-[26px]">
             QMS Recurring Agent
           </span>
         </div>
