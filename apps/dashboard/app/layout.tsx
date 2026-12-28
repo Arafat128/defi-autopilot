@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { IBM_Plex_Mono, Instrument_Sans, Instrument_Serif } from 'next/font/google'
 import './globals.css'
 import { WalletProvider } from '@/lib/wallet'
+import Footer from '@/components/Footer'
 
 const serif = Instrument_Serif({
   weight: '400',
@@ -23,6 +24,7 @@ export const metadata: Metadata = {
   icons: {
     icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
     shortcut: '/favicon.svg',
+    apple: '/logo-mark.svg',
   },
 }
 
@@ -31,7 +33,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${serif.variable} ${sans.variable} ${mono.variable}`}>
       <body>
         <WalletProvider>
-          <div className="mx-auto max-w-5xl px-4 pb-16">{children}</div>
+          <div className="mx-auto max-w-[1280px] px-4 pb-10 sm:px-7 lg:px-[72px]">
+            {children}
+            <Footer />
+          </div>
         </WalletProvider>
       </body>
     </html>

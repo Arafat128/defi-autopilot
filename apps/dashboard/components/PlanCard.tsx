@@ -20,6 +20,7 @@ import { fetchQwapQuote } from '@/lib/vault'
 import { formatCountdown } from '@/lib/countdown'
 import { getPlanViewState } from '@/lib/planState'
 import { parseTokenAmountStrict } from '@/lib/planInput'
+import TokenIcon from '@/components/TokenIcon'
 
 function shortAddr(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`
@@ -298,15 +299,21 @@ export default function PlanCard({
             </span>
           </div>
 
-          <h3 className="mt-2 flex items-center gap-2 text-lg font-medium text-[color:var(--ink)]">
-            <span>
+          <h3 className="mt-2 flex flex-wrap items-center gap-2 text-lg font-medium text-[color:var(--ink)]">
+            <span className="inline-flex items-center gap-1.5">
+              <TokenIcon symbol={tokenIn?.symbol} size={18} />
               {formatTokenAmount(plan.amountPerRun, plan.tokenIn)} {tokenIn?.symbol ?? shortAddr(plan.tokenIn)}
             </span>
             <ArrowRight size={15} className="text-[color:var(--muted)]" />
-            <span>
-              {plan.actionType === ActionType.DcaSwap
-                ? tokenOut?.symbol ?? shortAddr(plan.tokenOut)
-                : shortAddr(plan.recipient)}
+            <span className="inline-flex items-center gap-1.5">
+              {plan.actionType === ActionType.DcaSwap ? (
+                <>
+                  <TokenIcon symbol={tokenOut?.symbol} size={18} />
+                  {tokenOut?.symbol ?? shortAddr(plan.tokenOut)}
+                </>
+              ) : (
+                shortAddr(plan.recipient)
+              )}
             </span>
             <span className="text-xs font-normal text-[color:var(--muted)]">every {formatInterval(plan.intervalSeconds)}</span>
           </h3>
@@ -314,7 +321,8 @@ export default function PlanCard({
 
         <div className="text-right">
           <div className="text-[11px] uppercase tracking-widest text-[color:var(--muted)]">Vault Balance</div>
-          <div className="font-mono text-base text-[color:var(--ink)]">
+          <div className="inline-flex items-center justify-end gap-1.5 font-mono text-base text-[color:var(--ink)]">
+            <TokenIcon symbol={tokenIn?.symbol} size={16} />
             {formatTokenAmount(plan.balance, plan.tokenIn)} {tokenIn?.symbol ?? ''}
           </div>
         </div>
@@ -330,11 +338,6 @@ export default function PlanCard({
         <div>
           <div className="text-[color:var(--muted)]">Next Run</div>
           <div className="mt-0.5 text-[color:var(--ink)]">{formatRunTime(plan.nextRunAt)}</div>
-          {showCountdown && remaining !== null && remaining > 0 && (
-            <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[color:var(--olive)]">
-              in {formatCountdown(remaining)}
-            </div>
-          )}
         </div>
         <div>
           <div className="text-[color:var(--muted)]">Slippage / Cap</div>
@@ -368,8 +371,7 @@ export default function PlanCard({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 pt-1">
           {plan.isDue &&
             !isFinished &&
             plan.status !== PlanStatus.Cancelled &&
@@ -431,11 +433,6 @@ export default function PlanCard({
               {busy === 'Withdrawing…' ? 'Withdrawing…' : 'Withdraw'}
             </button>
           )}
-        </div>
-
-        {isOwner && plan.balance > 0n && (
-          <span className="text-[11px] text-[color:var(--muted)]">Withdraw always works, even while paused</span>
-        )}
       </div>
     </div>
   )

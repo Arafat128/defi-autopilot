@@ -9,6 +9,9 @@ import {
   parseTokenAmountStrict,
 } from "../../dashboard/lib/planInput.js";
 import { formatCountdown } from "../../dashboard/lib/countdown.js";
+import { originAllowed } from "../../dashboard/lib/cors.js";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { PublicClient } from "viem";
 import {
   EVENT_FETCH_CONCURRENCY,
@@ -302,6 +305,90 @@ describe("regression: chunked Activity feed respects RPC 100-block limit", () =>
     const events = await fetchVaultEvents(m.client, VAULT);
     assert.deepEqual(events.map((e) => [e.planId, e.tokenIn]), [[9n, USDC], [5n, USDC], [5n, USDC]]);
     assert.deepEqual(looked, [9n]);
+  });
+});
+
+describe("regression: dashboard CORS allowlist", () => {
+  it("allows the public dashboard and site, plus local preview hosts", () => {
+    assert.equal(originAllowed(null), true);
+    assert.equal(originAllowed("https://qms-recurring-dashboard.vercel.app"), true);
+    assert.equal(originAllowed("https://qms-recurring-agent.vercel.app"), true);
+    assert.equal(originAllowed("http://localhost:3000"), true);
+    assert.equal(originAllowed("http://127.0.0.1:4173"), true);
+  });
+
+  it("rejects unknown browser origins", () => {
+    assert.equal(originAllowed("https://evil.example"), false);
+    assert.equal(originAllowed("https://qms-recurring-dashboard.vercel.app.evil.example"), false);
+    assert.equal(originAllowed("not-a-url"), false);
+  });
+
+  it("allows this deployment's Vercel preview URLs and explicit custom domains", () => {
+    const env = {
+      VERCEL_URL: "qms-recurring-dashboard-abc123.vercel.app",
+      VERCEL_BRANCH_URL: "qms-recurring-dashboard-git-cursor-das-851702.vercel.app",
+      VERCEL_PROJECT_PRODUCTION_URL: "qms-recurring-dashboard.vercel.app",
+      DASHBOARD_ALLOWED_ORIGINS: "https://dashboard.example.com",
+    };
+    assert.equal(originAllowed("https://qms-recurring-dashboard-abc123.vercel.app", env), true);
+    assert.equal(originAllowed("https://qms-recurring-dashboard-git-cursor-das-851702.vercel.app", env), true);
+    assert.equal(originAllowed("https://dashboard.example.com", env), true);
+  });
+
+  it("rejects arbitrary vercel.app origins and does not trust request-derived hosts", () => {
+    const env = {
+      VERCEL_URL: "qms-recurring-dashboard-abc123.vercel.app",
+      VERCEL_BRANCH_URL: "qms-recurring-dashboard-git-cursor-das-851702.vercel.app",
+    };
+    assert.equal(originAllowed("https://evil.vercel.app", env), false);
+    assert.equal(originAllowed("https://other-project.vercel.app", env), false);
+    assert.equal(originAllowed("https://qms-recurring-dashboard-git-cursor-das-851702.vercel.app", {}), false);
+    assert.equal(originAllowed("https://dashboard.example.com", env), false);
+  });
+});
+
+describe("regression: BH25 wallet, footer, and contrast", () => {
+  const dashboardRoot = path.resolve(process.cwd(), process.cwd().endsWith(`${path.sep}apps${path.sep}worker`) ? "../dashboard" : "apps/dashboard");
+
+  it("clears balances on wallet switch and keeps plan loading independent of balance RPC failures", () => {
+    const src = readFileSync(path.join(dashboardRoot, "app/page.tsx"), "utf8");
+    assert.match(src, /setNativeQms\(0n\)/);
+    assert.match(src, /setTokenBalances\(\[\]\)/);
+    assert.match(src, /fetchWalletBalances\(publicClient, address\)\.catch\(\(\) => null\)/);
+    assert.match(src, /refreshSeqRef/);
+    const switchBlock = src.slice(src.indexOf("if (plansOwner !== address)"), src.indexOf("const scopeRef"));
+    assert.match(switchBlock, /setNativeQms\(0n\)/);
+    assert.match(switchBlock, /setTokenBalances\(\[\]\)/);
+  });
+
+  it("footer vault link uses the configured vault address", () => {
+    const src = readFileSync(path.join(dashboardRoot, "components/Footer.tsx"), "utf8");
+    assert.match(src, /getConfiguredVaultAddress/);
+    assert.match(src, /explorerAddressUrl/);
+    assert.doesNotMatch(src, /0xB03A8E2d5F82Bd5582846028B62Eb8b5770EFEAf/);
+  });
+
+  it("footer metadata uses muted text with at least 4.5:1 contrast on paper", () => {
+    const css = readFileSync(path.join(dashboardRoot, "app/globals.css"), "utf8");
+    assert.match(css, /\.foot-meta[\s\S]*color:\s*var\(--muted\)/);
+    assert.doesNotMatch(css, /\.foot-meta[\s\S]*#7a7060/);
+    const lin = (c: number) => {
+      const s = c / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    const lum = (hex: string) => {
+      const n = hex.replace("#", "");
+      const r = lin(parseInt(n.slice(0, 2), 16));
+      const g = lin(parseInt(n.slice(2, 4), 16));
+      const b = lin(parseInt(n.slice(4, 6), 16));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string) => {
+      const L1 = lum(a);
+      const L2 = lum(b);
+      return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    };
+    assert.ok(contrast("#6b6254", "#f6f1e7") >= 4.5);
   });
 });
 

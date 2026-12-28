@@ -2,6 +2,7 @@
 
 import { ExternalLink, Activity } from 'lucide-react'
 import { explorerTxUrl, formatTokenAmount, getTokenByAddress, type VaultEventItem } from '@qms/core'
+import TokenIcon from '@/components/TokenIcon'
 
 const PILL_STYLES: Record<string, string> = {
   PlanExecuted: 'bg-[#e5edd6] text-[color:var(--olive-deep)]',
@@ -24,7 +25,7 @@ export default function ExecutionFeed({
 }) {
   return (
     <div className="card space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Activity size={17} className="text-[color:var(--olive)]" />
           <h2 className="font-serif-display text-2xl text-[color:var(--ink)]">Live On-Chain Activity</h2>
@@ -50,12 +51,14 @@ export default function ExecutionFeed({
                   </span>
                   <span className="font-mono text-[color:var(--ink)]">Plan #{ev.planId.toString()}</span>
                   {ev.kind === 'PlanExecuted' && ev.amountIn !== undefined && (
-                    <span className="text-[color:var(--muted)]">
+                    <span className="inline-flex items-center gap-1.5 text-[color:var(--muted)]">
+                      <TokenIcon symbol={tokIn?.symbol} size={14} />
                       Run #{ev.runsCompleted?.toString() ?? '—'} · in {formatTokenAmount(ev.amountIn, tokIn?.decimals ?? 18)}
                     </span>
                   )}
                   {ev.amount !== undefined && ev.kind !== 'PlanExecuted' && (
-                    <span className="text-[color:var(--muted)]">
+                    <span className="inline-flex items-center gap-1.5 text-[color:var(--muted)]">
+                      <TokenIcon symbol={tokIn?.symbol} size={14} />
                       amount {formatTokenAmount(ev.amount, tokIn?.decimals ?? 18)}
                     </span>
                   )}

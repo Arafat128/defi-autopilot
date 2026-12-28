@@ -1,21 +1,21 @@
 'use client'
 
-// Soft glass toast, bottom-center. No harsh colors — lavender glow only.
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 
 export default function Toast({ message }: { message: string }) {
+  const reduce = useReducedMotion()
   return (
     <AnimatePresence>
       {message && (
         <motion.div
           key={message}
-          className="glass-toast link-glow"
-          initial={{ opacity: 0, y: 24 }}
+          className="glass-toast"
+          initial={reduce ? false : { opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 24 }}
-          transition={{ duration: 0.45, ease: 'easeOut' }}
+          exit={reduce ? { opacity: 0 } : { opacity: 0, y: 24 }}
+          transition={{ duration: reduce ? 0 : 0.45, ease: 'easeOut' }}
         >
-          <span className="text-[color:var(--olive)]">✦</span> {message}
+          {message}
         </motion.div>
       )}
     </AnimatePresence>
