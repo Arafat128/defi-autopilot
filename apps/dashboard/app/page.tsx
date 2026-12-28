@@ -43,16 +43,19 @@ export default function DashboardPage() {
   const [tokenBalances, setTokenBalances] = useState<TokenBalanceEntry[]>([])
   const [loading, setLoading] = useState(false)
   const [plansLoaded, setPlansLoaded] = useState(false)
-  // Plans and activity belong to one wallet; drop them the moment the account changes or disconnects.
+  // Plans, activity, and balances belong to one wallet; drop them the moment the account changes or disconnects.
   const [plansOwner, setPlansOwner] = useState(address)
   if (plansOwner !== address) {
     setPlansOwner(address)
     setPlans([])
     setEvents([])
     setPlansLoaded(false)
+    setNativeQms(0n)
+    setTokenBalances([])
   }
   const scopeRef = useRef<string | null>(address ? address.toLowerCase() : null)
   scopeRef.current = address ? address.toLowerCase() : null
+  const refreshSeqRef = useRef(0)
   const [toast, setToast] = useState('')
   const nowSec = useNowSec()
 
@@ -67,19 +70,20 @@ export default function DashboardPage() {
 
   const refresh = useCallback(async () => {
     const scope = address ? address.toLowerCase() : null
-    const stale = () => scopeRef.current !== scope
+    const seq = ++refreshSeqRef.current
+    const stale = () => scopeRef.current !== scope || refreshSeqRef.current !== seq
     setLoading(true)
     try {
       const [health, balances] = await Promise.all([
         fetchKeeperHealth(),
-        address ? fetchWalletBalances(publicClient, address) : Promise.resolve(null),
+        address ? fetchWalletBalances(publicClient, address).catch(() => null) : Promise.resolve(null),
       ])
       if (stale()) return
       setKeeperHealth(health)
       if (balances) {
         setNativeQms(balances.nativeQms)
         setTokenBalances(balances.tokens)
-      } else {
+      } else if (!address) {
         setNativeQms(0n)
         setTokenBalances([])
       }

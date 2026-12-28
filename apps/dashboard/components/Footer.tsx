@@ -1,4 +1,9 @@
+import { explorerAddressUrl } from '@qms/core'
+import { getConfiguredVaultAddress } from '@/lib/vault'
+
 export default function Footer() {
+  const vaultAddress = getConfiguredVaultAddress()
+
   return (
     <footer className="site-footer">
       <div>
@@ -15,13 +20,11 @@ export default function Footer() {
         <a href="https://qms-recurring-agent.vercel.app" target="_blank" rel="noopener noreferrer">
           Public site ↗
         </a>
-        <a
-          href="https://testnet.qmsscan.io/address/0xB03A8E2d5F82Bd5582846028B62Eb8b5770EFEAf"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          RecurringVault on Explorer ↗
-        </a>
+        {vaultAddress ? (
+          <a href={explorerAddressUrl(vaultAddress)} target="_blank" rel="noopener noreferrer">
+            RecurringVault on Explorer ↗
+          </a>
+        ) : null}
       </div>
       <div>
         <h2 className="font-mono-detail text-xs uppercase tracking-[0.1em] text-[color:var(--ink)]">Community</h2>

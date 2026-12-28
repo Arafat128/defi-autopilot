@@ -9,7 +9,9 @@ import {
   parseTokenAmountStrict,
 } from "../../dashboard/lib/planInput.js";
 import { formatCountdown } from "../../dashboard/lib/countdown.js";
-import { originAllowed } from "../../dashboard/lib/cors.js";
+import { originAllowed, requestSelfOrigin } from "../../dashboard/lib/cors.js";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { PublicClient } from "viem";
 import {
   EVENT_FETCH_CONCURRENCY,
@@ -319,6 +321,60 @@ describe("regression: dashboard CORS allowlist", () => {
     assert.equal(originAllowed("https://evil.example"), false);
     assert.equal(originAllowed("https://qms-recurring-dashboard.vercel.app.evil.example"), false);
     assert.equal(originAllowed("not-a-url"), false);
+  });
+
+  it("allows a deployment's own origin without trusting forwarded headers", () => {
+    const preview = "https://qms-recurring-dashboard-git-cursor-das-851702.vercel.app";
+    assert.equal(requestSelfOrigin(preview + "/"), preview);
+    assert.equal(originAllowed(preview, preview), true);
+    assert.equal(originAllowed("https://evil.example", preview), false);
+    assert.equal(originAllowed(preview, "https://qms-recurring-dashboard.vercel.app"), false);
+    assert.equal(requestSelfOrigin("not-a-url"), null);
+  });
+});
+
+describe("regression: BH25 wallet, footer, and contrast", () => {
+  const dashboardRoot = path.resolve(process.cwd(), process.cwd().endsWith(`${path.sep}apps${path.sep}worker`) ? "../dashboard" : "apps/dashboard");
+
+  it("clears balances on wallet switch and keeps plan loading independent of balance RPC failures", () => {
+    const src = readFileSync(path.join(dashboardRoot, "app/page.tsx"), "utf8");
+    assert.match(src, /setNativeQms\(0n\)/);
+    assert.match(src, /setTokenBalances\(\[\]\)/);
+    assert.match(src, /fetchWalletBalances\(publicClient, address\)\.catch\(\(\) => null\)/);
+    assert.match(src, /refreshSeqRef/);
+    const switchBlock = src.slice(src.indexOf("if (plansOwner !== address)"), src.indexOf("const scopeRef"));
+    assert.match(switchBlock, /setNativeQms\(0n\)/);
+    assert.match(switchBlock, /setTokenBalances\(\[\]\)/);
+  });
+
+  it("footer vault link uses the configured vault address", () => {
+    const src = readFileSync(path.join(dashboardRoot, "components/Footer.tsx"), "utf8");
+    assert.match(src, /getConfiguredVaultAddress/);
+    assert.match(src, /explorerAddressUrl/);
+    assert.doesNotMatch(src, /0xB03A8E2d5F82Bd5582846028B62Eb8b5770EFEAf/);
+  });
+
+  it("footer metadata uses muted text with at least 4.5:1 contrast on paper", () => {
+    const css = readFileSync(path.join(dashboardRoot, "app/globals.css"), "utf8");
+    assert.match(css, /\.foot-meta[\s\S]*color:\s*var\(--muted\)/);
+    assert.doesNotMatch(css, /\.foot-meta[\s\S]*#7a7060/);
+    const lin = (c: number) => {
+      const s = c / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    const lum = (hex: string) => {
+      const n = hex.replace("#", "");
+      const r = lin(parseInt(n.slice(0, 2), 16));
+      const g = lin(parseInt(n.slice(2, 4), 16));
+      const b = lin(parseInt(n.slice(4, 6), 16));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string) => {
+      const L1 = lum(a);
+      const L2 = lum(b);
+      return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    };
+    assert.ok(contrast("#6b6254", "#f6f1e7") >= 4.5);
   });
 });
 

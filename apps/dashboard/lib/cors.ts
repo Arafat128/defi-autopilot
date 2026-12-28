@@ -14,8 +14,12 @@ export const SECURITY_HEADERS: Record<string, string> = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 }
 
-export function originAllowed(origin: string | null | undefined): boolean {
+export function originAllowed(
+  origin: string | null | undefined,
+  selfOrigin?: string | null
+): boolean {
   if (!origin) return true
+  if (selfOrigin && origin === selfOrigin) return true
   if (DASHBOARD_ALLOWED_ORIGINS.has(origin)) return true
   try {
     const url = new URL(origin)
@@ -25,5 +29,14 @@ export function originAllowed(origin: string | null | undefined): boolean {
     )
   } catch {
     return false
+  }
+}
+
+/** Use the request URL origin only. Forwarded host/proto headers are untrusted. */
+export function requestSelfOrigin(requestUrl: string): string | null {
+  try {
+    return new URL(requestUrl).origin
+  } catch {
+    return null
   }
 }
