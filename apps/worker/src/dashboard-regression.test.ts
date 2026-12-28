@@ -9,7 +9,7 @@ import {
   parseTokenAmountStrict,
 } from "../../dashboard/lib/planInput.js";
 import { formatCountdown } from "../../dashboard/lib/countdown.js";
-import { originAllowed, requestSelfOrigin } from "../../dashboard/lib/cors.js";
+import { originAllowed } from "../../dashboard/lib/cors.js";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { PublicClient } from "viem";
@@ -323,13 +323,27 @@ describe("regression: dashboard CORS allowlist", () => {
     assert.equal(originAllowed("not-a-url"), false);
   });
 
-  it("allows a deployment's own origin without trusting forwarded headers", () => {
-    const preview = "https://qms-recurring-dashboard-git-cursor-das-851702.vercel.app";
-    assert.equal(requestSelfOrigin(preview + "/"), preview);
-    assert.equal(originAllowed(preview, preview), true);
-    assert.equal(originAllowed("https://evil.example", preview), false);
-    assert.equal(originAllowed(preview, "https://qms-recurring-dashboard.vercel.app"), false);
-    assert.equal(requestSelfOrigin("not-a-url"), null);
+  it("allows this deployment's Vercel preview URLs and explicit custom domains", () => {
+    const env = {
+      VERCEL_URL: "qms-recurring-dashboard-abc123.vercel.app",
+      VERCEL_BRANCH_URL: "qms-recurring-dashboard-git-cursor-das-851702.vercel.app",
+      VERCEL_PROJECT_PRODUCTION_URL: "qms-recurring-dashboard.vercel.app",
+      DASHBOARD_ALLOWED_ORIGINS: "https://dashboard.example.com",
+    };
+    assert.equal(originAllowed("https://qms-recurring-dashboard-abc123.vercel.app", env), true);
+    assert.equal(originAllowed("https://qms-recurring-dashboard-git-cursor-das-851702.vercel.app", env), true);
+    assert.equal(originAllowed("https://dashboard.example.com", env), true);
+  });
+
+  it("rejects arbitrary vercel.app origins and does not trust request-derived hosts", () => {
+    const env = {
+      VERCEL_URL: "qms-recurring-dashboard-abc123.vercel.app",
+      VERCEL_BRANCH_URL: "qms-recurring-dashboard-git-cursor-das-851702.vercel.app",
+    };
+    assert.equal(originAllowed("https://evil.vercel.app", env), false);
+    assert.equal(originAllowed("https://other-project.vercel.app", env), false);
+    assert.equal(originAllowed("https://qms-recurring-dashboard-git-cursor-das-851702.vercel.app", {}), false);
+    assert.equal(originAllowed("https://dashboard.example.com", env), false);
   });
 });
 
