@@ -338,12 +338,25 @@ describe("Render Free wake-on-trigger endpoint", () => {
       assert.ok(!Number.isNaN(Date.parse(body.triggeredAt)));
       assert.equal(body.runsCount, 0);
       assert.deepEqual(body.runs, []);
-      assert.equal(res.headers.get("access-control-allow-origin"), "*");
+      assert.equal(res.headers.get("access-control-allow-origin"), null);
 
       const viaHeader = await fetch(base + "/trigger", { method: "POST", headers: { "x-keeper-trigger-secret": "unit-test-secret" } });
       assert.equal(viaHeader.status, 200);
 
-      const preflight = await fetch(base + "/health", { method: "OPTIONS", headers: { Origin: "https://example.com" } });
+      const denied = await fetch(base + "/health", { headers: { Origin: "https://evil.example" } });
+      assert.equal(denied.status, 403);
+      const deniedPreflight = await fetch(base + "/health", { method: "OPTIONS", headers: { Origin: "https://example.com" } });
+      assert.equal(deniedPreflight.status, 403);
+      const allowed = await fetch(base + "/health", {
+        headers: { Origin: "https://qms-recurring-dashboard.vercel.app" },
+      });
+      assert.equal(allowed.status, 200);
+      assert.equal(allowed.headers.get("access-control-allow-origin"), "https://qms-recurring-dashboard.vercel.app");
+      assert.equal(allowed.headers.get("x-frame-options"), "DENY");
+      const preflight = await fetch(base + "/health", {
+        method: "OPTIONS",
+        headers: { Origin: "http://127.0.0.1:3000" },
+      });
       assert.equal(preflight.status, 204);
       const h = await fetch(base + "/health");
       assert.equal(h.status, 200);

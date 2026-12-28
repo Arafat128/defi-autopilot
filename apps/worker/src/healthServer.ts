@@ -9,6 +9,54 @@ export interface HealthServerOptions {
 
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8" };
 
+const ALLOWED_ORIGINS = new Set([
+  "https://qms-recurring-dashboard.vercel.app",
+  "https://qms-recurring-agent.vercel.app",
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+  "http://localhost:4173",
+  "http://127.0.0.1:4173",
+]);
+
+const SECURITY_HEADERS = {
+  "Content-Security-Policy": "frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+};
+
+export function originAllowed(origin: string | undefined): boolean {
+  if (!origin) return true;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  try {
+    const url = new URL(origin);
+    return (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      (url.hostname === "localhost" || url.hostname === "127.0.0.1")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function applyCors(req: http.IncomingMessage, res: http.ServerResponse): boolean {
+  const origin = typeof req.headers.origin === "string" ? req.headers.origin : undefined;
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+    res.setHeader(key, value);
+  }
+  if (!originAllowed(origin)) {
+    sendJson(res, 403, { ok: false, error: "origin not allowed" });
+    return false;
+  }
+  if (origin) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+  }
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Keeper-Trigger-Secret");
+  return true;
+}
+
 function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, JSON_HEADERS);
   res.end(JSON.stringify(body));
@@ -48,9 +96,7 @@ export function startHealthServer(
   });
 
   async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Keeper-Trigger-Secret");
+    if (!applyCors(req, res)) return;
 
     if (req.method === "OPTIONS") {
       res.writeHead(204);

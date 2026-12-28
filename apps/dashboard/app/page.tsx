@@ -1,9 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { RefreshCw, Shield, Clock, Coins, Server, Wallet } from 'lucide-react'
+import { RefreshCw, Wallet } from 'lucide-react'
 import {
-
   QMS_TESTNET_2,
   RECURRING_VAULT_ABI,
   explorerAddressUrl,
@@ -18,6 +17,7 @@ import PlanCard from '@/components/PlanCard'
 import ExecutionFeed from '@/components/ExecutionFeed'
 import Toast from '@/components/Toast'
 import Reveal from '@/components/Reveal'
+import TokenIcon from '@/components/TokenIcon'
 import { useWallet } from '@/lib/wallet'
 import { formatCountdown, useNowSec } from '@/lib/countdown'
 import { isCountingPlan } from '@/lib/planState'
@@ -79,6 +79,9 @@ export default function DashboardPage() {
       if (balances) {
         setNativeQms(balances.nativeQms)
         setTokenBalances(balances.tokens)
+      } else {
+        setNativeQms(0n)
+        setTokenBalances([])
       }
 
       if (!vaultAddress) return
@@ -141,7 +144,6 @@ export default function DashboardPage() {
   const soonestNextRun =
     countingPlans.length > 0 ? Math.min(...countingPlans.map((p) => Number(p.nextRunAt))) : null
   const soonestRemaining = soonestNextRun !== null && nowSec !== null ? soonestNextRun - nowSec : null
-  const soonestUrgent = soonestRemaining !== null && soonestRemaining <= 60
 
   // Refresh once when an active plan's countdown crosses zero, then every ~12s while it
   // stays overdue waiting for the keeper, so run counts update without a manual refresh.
@@ -179,31 +181,29 @@ export default function DashboardPage() {
 
   return (
     <>
-      <Nav keeperHealth={keeperHealth} />
+      <Nav />
 
-      <main className="space-y-8 py-8">
-        {/* Hero */}
+      <main className="space-y-10 py-10">
         <Reveal>
-          <section className="space-y-4">
-            <div className="glass-pill inline-flex items-center gap-2 px-3.5 py-1 font-mono-detail text-xs uppercase tracking-[0.12em] text-[color:var(--olive)]">
-              <Shield size={13} />
-              Non-Custodial · On-Chain Guardrails · Post-Quantum Ready
+          <section className="space-y-5">
+            <div className="issue">
+              <i />
+              Non-custodial · On-chain guardrails · Post-quantum ready
             </div>
-            <h1 className="font-serif-display text-5xl tracking-tight text-[color:var(--ink)] sm:text-6xl">
+            <h1 className="font-serif-display text-[clamp(40px,7vw,72px)] leading-[0.96] tracking-tight text-[color:var(--ink)]">
               Automated DeFi, <span className="italic text-[color:var(--olive)]">signed once.</span>
             </h1>
-            <p className="max-w-2xl text-base leading-relaxed text-[color:var(--muted)]">
+            <p className="max-w-2xl text-base leading-relaxed text-[color:var(--body)] sm:text-lg">
               Fund a recurring Qwap DCA swap or scheduled transfer once from your PQ Wallet or EOA. Every
               schedule, slippage floor, and daily cap is enforced on-chain by RecurringVault.
             </p>
           </section>
         </Reveal>
 
-        {/* Pending Vault Deployment Notice (clean public copy, zero dev jargon) */}
         {!vaultAddress && (
           <Reveal>
             <div className="card border border-[color:var(--rule)] text-center">
-              <div className="text-xs uppercase tracking-widest text-[color:var(--olive)]/75">
+              <div className="font-mono-detail text-xs uppercase tracking-widest text-[color:var(--olive)]">
                 Testnet 2 Vault Deployment Pending
               </div>
               <p className="mx-auto mt-1.5 max-w-xl text-sm text-[color:var(--muted)]">
@@ -215,77 +215,75 @@ export default function DashboardPage() {
         )}
 
         {vaultPaused && (
-          <div className="card border border-[#c9b48a] text-center text-sm text-[#6a4b16]">
+          <div className="card border border-[color:var(--sand)] text-center text-sm text-[#6a4b16]">
             Vault emergency pause is active. New executions are halted, while owner withdrawals remain open.
           </div>
         )}
 
-        {/* Summary Metrics */}
         <Reveal>
-          <section className="grid gap-4 sm:grid-cols-4">
-            <div className="card p-5">
-              <div className="flex items-center justify-between text-xs uppercase tracking-widest text-[color:var(--muted)]">
-                Active Plans
-                <Clock size={14} className="text-[color:var(--olive)]" />
-              </div>
-              <div className="mt-2 font-serif-display text-3xl text-[color:var(--ink)]">{address ? activeCount : '—'}</div>
+          <section className="figure-band" aria-label="Wallet and keeper figures">
+            <div>
+              <span className="figure-value">{address ? activeCount : '—'}</span>
+              <small>Active plans</small>
             </div>
-            <div className="card p-5">
-              <div className="flex items-center justify-between text-xs uppercase tracking-widest text-[color:var(--muted)]">
-                Due Now
-                <RefreshCw size={14} className="text-[color:var(--olive)]" />
-              </div>
-              <div className="mt-2 font-serif-display text-3xl text-[color:var(--olive)]">{address ? dueCount : '—'}</div>
+            <div>
+              <span className="figure-value text-[color:var(--olive)]">{address ? dueCount : '—'}</span>
+              <small>Due now</small>
             </div>
-            <div className="card p-5">
-              <div className="flex items-center justify-between text-xs uppercase tracking-widest text-[color:var(--muted)]">
-                Keeper
-                <Server size={14} className="text-[color:var(--olive)]" />
-              </div>
-              <div className="mt-2 text-lg font-medium text-[color:var(--ink)]">
-                {keeperHealth?.ok ? (keeperHealth.dryRun ? 'Online · Dry-Run' : 'Online · Live') : 'Standby'}
-              </div>
-              <div className="mt-0.5 text-[11px] text-[color:var(--muted)]">
+            <div>
+              <span className="figure-value text-[28px] sm:text-[32px]">
+                {keeperHealth?.ok ? (keeperHealth.dryRun ? 'Dry-run' : 'Live') : 'Standby'}
+              </span>
+              <small>
                 {keeperHealth?.lastPollAt
-                  ? `Last poll ${new Date(keeperHealth.lastPollAt).toLocaleTimeString()}`
-                  : 'Permissionless execution'}
-              </div>
+                  ? `Keeper · last poll ${new Date(keeperHealth.lastPollAt).toLocaleTimeString()}`
+                  : 'Keeper · permissionless execution'}
+              </small>
             </div>
-            <div className="card p-5">
-              <div className="flex items-center justify-between text-xs uppercase tracking-widest text-[color:var(--muted)]">
-                QMS Balance
-                <Coins size={14} className="text-[color:var(--olive)]" />
-              </div>
-              <div className="mt-2 font-mono text-xl text-[color:var(--ink)]">
-                {address ? `${formatTokenAmount(nativeQms, 18)} QMS` : '—'}
-              </div>
-              <div className="mt-0.5 text-[11px] text-[color:var(--muted)]">
+            <div>
+              <span className="figure-value inline-flex items-center gap-2 font-mono text-[22px] sm:text-[26px]">
+                {address ? (
+                  <>
+                    <TokenIcon symbol="QMS" size={22} />
+                    {formatTokenAmount(nativeQms, 18)}
+                  </>
+                ) : (
+                  '—'
+                )}
+              </span>
+              <small>
                 {vaultAddress ? (
                   <a
                     href={explorerAddressUrl(vaultAddress)}
                     target="_blank"
                     rel="noreferrer"
-                    className="underline decoration-dotted hover:text-[color:var(--muted)]"
+                    className="underline decoration-dotted hover:text-[color:var(--ink)]"
                   >
-                    Vault {vaultAddress.slice(0, 6)}…{vaultAddress.slice(-4)}
+                    QMS balance · Vault {vaultAddress.slice(0, 6)}…{vaultAddress.slice(-4)}
                   </a>
                 ) : (
                   QMS_TESTNET_2.network
                 )}
-              </div>
+              </small>
             </div>
           </section>
         </Reveal>
 
-        {/* Connected Wallet Token Balances */}
         {address && tokenBalances.length > 0 && (
           <Reveal>
-            <section className="card flex flex-wrap items-center justify-between gap-3 py-4">
-              <span className="text-xs uppercase tracking-widest text-[color:var(--muted)]">Allowlisted Balances</span>
+            <section className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--rule)] pb-4">
+              <span className="font-mono-detail text-xs uppercase tracking-widest text-[color:var(--muted)]">
+                Allowlisted balances
+              </span>
               <div className="flex flex-wrap gap-2">
                 {tokenBalances.map((t) => (
-                  <span key={t.address} className="glass-pill px-3 py-1 font-mono text-xs text-[color:var(--body,#4a4338)]">
-                    {formatTokenAmount(t.balance, t.decimals)} <span className="text-[color:var(--muted)]">{t.symbol}</span>
+                  <span
+                    key={t.address}
+                    className="glass-pill inline-flex items-center gap-1.5 px-3 py-1 font-mono text-xs text-[color:var(--body)]"
+                  >
+                    <TokenIcon symbol={t.symbol} size={16} />
+                    {formatTokenAmount(t.balance, t.decimals)}{' '}
+                    <span className="text-[color:var(--muted)]">{t.symbol}</span>
                   </span>
                 ))}
               </div>
@@ -293,12 +291,10 @@ export default function DashboardPage() {
           </Reveal>
         )}
 
-        {/* Plan Builder */}
         <Reveal>
           <PlanBuilder vaultAddress={vaultAddress} onCreated={refresh} onToast={showToast} />
         </Reveal>
 
-        {/* Plans List */}
         <Reveal>
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -310,7 +306,7 @@ export default function DashboardPage() {
                       visibleSoonestRemaining !== null && visibleSoonestRemaining <= 0
                         ? 'border border-emerald-300/30 bg-[#e5edd6] text-[color:var(--olive-deep)]'
                         : visibleSoonestUrgent
-                          ? 'border border-[#c9b48a] bg-[#f3e6c8] text-[#6a4b16]'
+                          ? 'border border-[color:var(--sand)] bg-[#f3e6c8] text-[#6a4b16]'
                           : 'border border-[color:var(--rule)] bg-[#efe7d7] text-[color:var(--olive-deep)]'
                     }`}
                     role="timer"
@@ -399,7 +395,6 @@ export default function DashboardPage() {
           </section>
         </Reveal>
 
-        {/* Live Execution Feed */}
         <Reveal>
           <ExecutionFeed
             events={myEvents}

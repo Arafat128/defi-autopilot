@@ -9,6 +9,7 @@ import {
   parseTokenAmountStrict,
 } from "../../dashboard/lib/planInput.js";
 import { formatCountdown } from "../../dashboard/lib/countdown.js";
+import { originAllowed } from "../../dashboard/lib/cors.js";
 import type { PublicClient } from "viem";
 import {
   EVENT_FETCH_CONCURRENCY,
@@ -302,6 +303,22 @@ describe("regression: chunked Activity feed respects RPC 100-block limit", () =>
     const events = await fetchVaultEvents(m.client, VAULT);
     assert.deepEqual(events.map((e) => [e.planId, e.tokenIn]), [[9n, USDC], [5n, USDC], [5n, USDC]]);
     assert.deepEqual(looked, [9n]);
+  });
+});
+
+describe("regression: dashboard CORS allowlist", () => {
+  it("allows the public dashboard and site, plus local preview hosts", () => {
+    assert.equal(originAllowed(null), true);
+    assert.equal(originAllowed("https://qms-recurring-dashboard.vercel.app"), true);
+    assert.equal(originAllowed("https://qms-recurring-agent.vercel.app"), true);
+    assert.equal(originAllowed("http://localhost:3000"), true);
+    assert.equal(originAllowed("http://127.0.0.1:4173"), true);
+  });
+
+  it("rejects unknown browser origins", () => {
+    assert.equal(originAllowed("https://evil.example"), false);
+    assert.equal(originAllowed("https://qms-recurring-dashboard.vercel.app.evil.example"), false);
+    assert.equal(originAllowed("not-a-url"), false);
   });
 });
 

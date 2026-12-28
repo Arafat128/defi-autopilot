@@ -15,6 +15,7 @@ import {
   qmsTestnet2Chain,
 } from '@qms/core'
 import GlassSelect from '@/components/GlassSelect'
+import TokenIcon from '@/components/TokenIcon'
 import { useWallet } from '@/lib/wallet'
 import { fetchQwapQuote, wakeKeeper } from '@/lib/vault'
 import {
@@ -102,6 +103,7 @@ export default function PlanBuilder({
   const tokenOptions = QMS_ALLOWLISTED_TOKENS.map((t) => ({
     value: t.address,
     label: `${t.symbol} — ${t.name}`,
+    symbol: t.symbol,
   }))
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -425,8 +427,17 @@ export default function PlanBuilder({
             <Sparkles size={14} className="text-[color:var(--olive)]" />
             <span>
               Qwap Route:{' '}
-              <strong className="text-[color:var(--ink)]">
-                {swapPath.map((a) => getTokenByAddress(a)?.symbol ?? a.slice(0, 6)).join(' → ')}
+              <strong className="inline-flex flex-wrap items-center gap-1.5 text-[color:var(--ink)]">
+                {swapPath.map((a, i) => {
+                  const symbol = getTokenByAddress(a)?.symbol ?? a.slice(0, 6)
+                  return (
+                    <span key={`${a}-${i}`} className="inline-flex items-center gap-1.5">
+                      {i > 0 ? <span className="text-[color:var(--muted)]">→</span> : null}
+                      <TokenIcon symbol={getTokenByAddress(a)?.symbol} size={16} />
+                      {symbol}
+                    </span>
+                  )
+                })}
               </strong>
             </span>
           </div>
@@ -436,7 +447,8 @@ export default function PlanBuilder({
             ) : quoteOut && minOutPreview ? (
               <span>
                 Est. output:{' '}
-                <strong className="text-[color:var(--ink)]">
+                <strong className="inline-flex items-center gap-1.5 text-[color:var(--ink)]">
+                  <TokenIcon symbol={tokenOutInfo.symbol} size={16} />
                   {formatTokenAmount(quoteOut, tokenOutInfo.decimals)} {tokenOutInfo.symbol}
                 </strong>{' '}
                 <span className="text-[color:var(--muted)]">
