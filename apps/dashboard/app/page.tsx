@@ -20,10 +20,10 @@ import Reveal from '@/components/Reveal'
 import TokenIcon from '@/components/TokenIcon'
 import { useWallet } from '@/lib/wallet'
 import { formatCountdown, useNowSec } from '@/lib/countdown'
-import { isCountingPlan } from '@/lib/planState'
+import { connectedPlansEmptyMessage, isCountingPlan, PLAN_LOAD_ERROR_MESSAGE } from '@/lib/planState'
 import {
-  fetchAllPlans,
   fetchKeeperHealth,
+  fetchOwnerPlans,
   fetchVaultEvents,
   fetchWalletBalances,
   getConfiguredVaultAddress,
@@ -43,6 +43,7 @@ export default function DashboardPage() {
   const [tokenBalances, setTokenBalances] = useState<TokenBalanceEntry[]>([])
   const [loading, setLoading] = useState(false)
   const [plansLoaded, setPlansLoaded] = useState(false)
+  const [plansLoadError, setPlansLoadError] = useState(false)
   // Plans, activity, and balances belong to one wallet; drop them the moment the account changes or disconnects.
   const [plansOwner, setPlansOwner] = useState(address)
   if (plansOwner !== address) {
@@ -50,12 +51,14 @@ export default function DashboardPage() {
     setPlans([])
     setEvents([])
     setPlansLoaded(false)
+    setPlansLoadError(false)
     setNativeQms(0n)
     setTokenBalances([])
   }
   const scopeRef = useRef<string | null>(address ? address.toLowerCase() : null)
   scopeRef.current = address ? address.toLowerCase() : null
   const refreshSeqRef = useRef(0)
+  const loadInFlightRef = useRef<{ scope: string | null; seq: number } | null>(null)
   const [toast, setToast] = useState('')
   const nowSec = useNowSec()
 
@@ -68,9 +71,13 @@ export default function DashboardPage() {
     if (walletError) showToast(walletError)
   }, [walletError, showToast])
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (mode: 'auto' | 'force' = 'force') => {
     const scope = address ? address.toLowerCase() : null
+    if (mode === 'auto' && loadInFlightRef.current && loadInFlightRef.current.scope === scope) {
+      return
+    }
     const seq = ++refreshSeqRef.current
+    loadInFlightRef.current = { scope, seq }
     const stale = () => scopeRef.current !== scope || refreshSeqRef.current !== seq
     setLoading(true)
     try {
@@ -94,6 +101,7 @@ export default function DashboardPage() {
         setPlans([])
         setEvents([])
         setPlansLoaded(false)
+        setPlansLoadError(false)
         try {
           const paused = await publicClient.readContract({
             address: vaultAddress,
@@ -107,20 +115,28 @@ export default function DashboardPage() {
         return
       }
 
-      const snap = await fetchAllPlans(publicClient, vaultAddress)
-      if (stale()) return
-      const mine = snap.plans.filter((p) => p.owner.toLowerCase() === scope)
-      setPlans(mine)
-      setVaultPaused(snap.vaultPaused)
-      setPlansLoaded(true)
+      try {
+        const snap = await fetchOwnerPlans(publicClient, vaultAddress, address as `0x${string}`)
+        if (stale()) return
+        const mine = snap.plans.filter((p) => p.owner.toLowerCase() === scope)
+        setPlans(mine)
+        setVaultPaused(snap.vaultPaused)
+        setPlansLoaded(true)
+        setPlansLoadError(false)
 
-      const myPlanIds = new Set(mine.map((p) => p.planId.toString()))
-      const evs = await fetchVaultEvents(publicClient, vaultAddress, undefined, myPlanIds)
-      if (stale()) return
-      setEvents(evs.filter((e) => myPlanIds.has(e.planId.toString())))
+        const myPlanIds = new Set(mine.map((p) => p.planId.toString()))
+        const evs = await fetchVaultEvents(publicClient, vaultAddress, undefined, myPlanIds)
+        if (stale()) return
+        setEvents(evs.filter((e) => myPlanIds.has(e.planId.toString())))
+      } catch {
+        if (stale()) return
+        // Keep previously loaded plans for this wallet; never treat a failed load as empty.
+        setPlansLoadError(true)
+      }
     } catch {
-      // Keep UI responsive on transient RPC issues
+      if (!stale() && scope) setPlansLoadError(true)
     } finally {
+      if (loadInFlightRef.current?.seq === seq) loadInFlightRef.current = null
       if (!stale()) setLoading(false)
     }
   }, [address, publicClient, vaultAddress])
@@ -131,7 +147,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     void refresh()
-    const timer = window.setInterval(() => void refresh(), 25_000)
+    const timer = window.setInterval(() => void refresh('auto'), 25_000)
     return () => window.clearInterval(timer)
   }, [refresh])
 
@@ -151,7 +167,6 @@ export default function DashboardPage() {
 
   // Refresh once when an active plan's countdown crosses zero, then every ~12s while it
   // stays overdue waiting for the keeper, so run counts update without a manual refresh.
-  const refreshInFlight = useRef(false)
   const lastAutoRefreshAt = useRef(0)
   const prevSoonestRemaining = useRef<number | null>(null)
   const refreshRef = useRef(refresh)
@@ -166,12 +181,9 @@ export default function DashboardPage() {
     prevSoonestRemaining.current = soonestRemaining
     const crossedZero = prev !== null && prev > 0 && soonestRemaining <= 0
     const overdueTick = soonestRemaining <= 0 && nowSec - lastAutoRefreshAt.current >= 12
-    if ((!crossedZero && !overdueTick) || refreshInFlight.current) return
-    refreshInFlight.current = true
+    if (!crossedZero && !overdueTick) return
     lastAutoRefreshAt.current = nowSec
-    void refreshRef.current().finally(() => {
-      refreshInFlight.current = false
-    })
+    void refreshRef.current('auto')
   }, [nowSec, soonestRemaining])
 
   const dueCount = myPlans.filter((p) => p.isDue).length
@@ -375,25 +387,44 @@ export default function DashboardPage() {
                   browser wallet to view and manage the plans you created.
                 </p>
               </div>
-            ) : visiblePlans.length === 0 ? (
-              <div className="card py-8 text-center text-sm text-[color:var(--muted)]" data-testid="no-plans">
-                {!plansLoaded && loading
-                  ? 'Loading your plans…'
-                  : 'No plans yet for this wallet. Use the builder above to create your first recurring schedule.'}
-              </div>
             ) : (
               <div className="space-y-4">
-                {visiblePlans.map((plan) => (
-                  <PlanCard
-                    key={plan.planId.toString()}
-                    plan={plan}
-                    vaultAddress={vaultAddress}
-                    onChanged={refresh}
-                    onToast={showToast}
-                    nowSec={nowSec}
-                    vaultPaused={vaultPaused}
-                  />
-                ))}
+                {plansLoadError && (
+                  <div
+                    className="card flex flex-col items-start gap-3 border border-[color:var(--sand)] sm:flex-row sm:items-center sm:justify-between"
+                    role="alert"
+                    data-testid="plans-load-error"
+                  >
+                    <p className="text-sm text-[#6a4b16]">{PLAN_LOAD_ERROR_MESSAGE}</p>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => void refresh()}
+                      className="btn-secondary inline-flex items-center gap-1.5 text-xs"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
+                {visiblePlans.length === 0 ? (
+                  connectedPlansEmptyMessage({ plansLoaded, loading, loadError: plansLoadError }) ? (
+                    <div className="card py-8 text-center text-sm text-[color:var(--muted)]" data-testid="no-plans">
+                      {connectedPlansEmptyMessage({ plansLoaded, loading, loadError: plansLoadError })}
+                    </div>
+                  ) : null
+                ) : (
+                  visiblePlans.map((plan) => (
+                    <PlanCard
+                      key={plan.planId.toString()}
+                      plan={plan}
+                      vaultAddress={vaultAddress}
+                      onChanged={refresh}
+                      onToast={showToast}
+                      nowSec={nowSec}
+                      vaultPaused={vaultPaused}
+                    />
+                  ))
+                )}
               </div>
             )}
           </section>

@@ -1,7 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ActionType, PlanStatus, QMS_TESTNET_2, formatTokenAmount, type OnChainPlan } from "@qms/core";
-import { getPlanViewState, isCountingPlan } from "../../dashboard/lib/planState.js";
+import {
+  connectedPlansEmptyMessage,
+  getPlanViewState,
+  isCountingPlan,
+  PLAN_LOAD_ERROR_MESSAGE,
+} from "../../dashboard/lib/planState.js";
 import {
   parseExpiryDays,
   parseMaxRuns,
@@ -359,6 +364,29 @@ describe("regression: BH25 wallet, footer, and contrast", () => {
     const switchBlock = src.slice(src.indexOf("if (plansOwner !== address)"), src.indexOf("const scopeRef"));
     assert.match(switchBlock, /setNativeQms\(0n\)/);
     assert.match(switchBlock, /setTokenBalances\(\[\]\)/);
+  });
+
+  it("loads only the connected wallet's plans and shows a retry banner on failure", () => {
+    const src = readFileSync(path.join(dashboardRoot, "app/page.tsx"), "utf8");
+    assert.match(src, /fetchOwnerPlans\(publicClient, vaultAddress, address/);
+    assert.doesNotMatch(src, /fetchAllPlans/);
+    assert.match(src, /p\.owner\.toLowerCase\(\) === scope/);
+    assert.match(src, /PLAN_LOAD_ERROR_MESSAGE/);
+    assert.match(src, /data-testid="plans-load-error"/);
+    assert.match(src, /Retry/);
+    assert.match(src, /Connect your wallet to view your plans/);
+    assert.match(src, /refresh\('auto'\)/);
+    assert.match(src, /loadInFlightRef/);
+    assert.match(src, /Keep previously loaded plans for this wallet/);
+    assert.equal(
+      connectedPlansEmptyMessage({ plansLoaded: false, loading: false, loadError: true }),
+      null
+    );
+    assert.equal(PLAN_LOAD_ERROR_MESSAGE, "Couldn't load your plans. Please retry.");
+    assert.match(
+      connectedPlansEmptyMessage({ plansLoaded: true, loading: false, loadError: false }) ?? "",
+      /No plans yet for this wallet/
+    );
   });
 
   it("footer vault link uses the configured vault address", () => {
