@@ -17,6 +17,8 @@ import {
 } from '@qms/core'
 import { useWallet } from '@/lib/wallet'
 import { fetchQwapQuote } from '@/lib/vault'
+import { preflightFunding, verifyBeforeFundingWrite } from '@/lib/fundingPreflight'
+import { bufferedExecuteGas } from '@/lib/executeGas'
 import { formatCountdown } from '@/lib/countdown'
 import { getPlanViewState } from '@/lib/planState'
 import { parseTokenAmountStrict } from '@/lib/planInput'
@@ -131,12 +133,14 @@ export default function PlanCard({
         onToast('Enter a positive funding amount.')
         return
       }
-      const allowance = await publicClient.readContract({
-        address: plan.tokenIn,
-        abi: ERC20_ABI,
-        functionName: 'allowance',
-        args: [address, vaultAddress],
-      })
+      const funding = {
+        token: plan.tokenIn,
+        account: address,
+        vault: vaultAddress,
+        amount,
+        call: { functionName: 'fundPlan' as const, args: [plan.planId, amount] },
+      }
+      const allowance = await preflightFunding(publicClient, funding)
       if (allowance < amount) {
         const approveTx = await wc.writeContract({
           address: plan.tokenIn,
@@ -149,6 +153,7 @@ export default function PlanCard({
         const receipt = await publicClient.waitForTransactionReceipt({ hash: approveTx })
         if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.')
       }
+      await verifyBeforeFundingWrite(publicClient, funding)
       const hash = await wc.writeContract({
         address: vaultAddress,
         abi: RECURRING_VAULT_ABI,
@@ -237,13 +242,18 @@ export default function PlanCard({
           return
         }
       }
-      const hash = await wc.writeContract({
+      const executeRequest = {
         address: vaultAddress,
         abi: RECURRING_VAULT_ABI,
-        functionName: 'execute',
-        args: [plan.planId, minAmountOutHint],
+        functionName: 'execute' as const,
+        args: [plan.planId, minAmountOutHint] as const,
         account: address,
+      }
+      const gas = bufferedExecuteGas(await publicClient.estimateContractGas(executeRequest))
+      const hash = await wc.writeContract({
+        ...executeRequest,
         chain: qmsTestnet2Chain,
+        gas,
       })
       const receipt = await publicClient.waitForTransactionReceipt({ hash })
       if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.')

@@ -18,6 +18,7 @@ import GlassSelect from '@/components/GlassSelect'
 import TokenIcon from '@/components/TokenIcon'
 import { useWallet } from '@/lib/wallet'
 import { fetchQwapQuote, wakeKeeper } from '@/lib/vault'
+import { preflightFunding, verifyBeforeFundingWrite } from '@/lib/fundingPreflight'
 import {
   parseExpiryDays,
   parseMaxRuns,
@@ -203,35 +204,12 @@ export default function PlanBuilder({
 
     setSubmitting(true)
     try {
-      if (parsedFunding > 0n) {
-        const allowance = await publicClient.readContract({
-          address: tokenIn,
-          abi: ERC20_ABI,
-          functionName: 'allowance',
-          args: [address, vaultAddress],
-        })
-        if (allowance < parsedFunding) {
-          setStepLabel(`Approving ${tokenInInfo.symbol}…`)
-          const approveHash = await walletClient.writeContract({
-            address: tokenIn,
-            abi: ERC20_ABI,
-            functionName: 'approve',
-            args: [vaultAddress, parsedFunding],
-            account: address,
-            chain: qmsTestnet2Chain,
-          })
-          const receipt = await publicClient.waitForTransactionReceipt({ hash: approveHash })
-          if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.')
-        }
-      }
-
-      setStepLabel('Creating plan on-chain…')
-      const createHash = await walletClient.writeContract({
-        address: vaultAddress,
-        abi: RECURRING_VAULT_ABI,
-        functionName: 'createPlan',
-        args: [
-          {
+      const funding = {
+        token: tokenIn,
+        account: address,
+        vault: vaultAddress,
+        amount: parsedFunding,
+        call: { functionName: 'createPlan' as const, args: [{
             actionType,
             tokenIn,
             tokenOut: actionType === ActionType.DcaSwap ? tokenOut : zeroAddress,
@@ -245,8 +223,30 @@ export default function PlanBuilder({
             dailyCap: parsedDailyCap,
             swapPath: actionType === ActionType.DcaSwap ? swapPath : [],
             initialFunding: parsedFunding,
-          },
-        ],
+          },] },
+      }
+      const allowance = await preflightFunding(publicClient, funding)
+      if (parsedFunding > 0n && allowance < parsedFunding) {
+          setStepLabel(`Approving ${tokenInInfo.symbol}…`)
+          const approveHash = await walletClient.writeContract({
+            address: tokenIn,
+            abi: ERC20_ABI,
+            functionName: 'approve',
+            args: [vaultAddress, parsedFunding],
+            account: address,
+            chain: qmsTestnet2Chain,
+          })
+          const receipt = await publicClient.waitForTransactionReceipt({ hash: approveHash })
+          if (receipt.status !== 'success') throw new Error('Transaction reverted on-chain.')
+      }
+      await verifyBeforeFundingWrite(publicClient, funding)
+
+      setStepLabel('Creating plan on-chain…')
+      const createHash = await walletClient.writeContract({
+        address: vaultAddress,
+        abi: RECURRING_VAULT_ABI,
+        functionName: 'createPlan',
+        args: funding.call.args as any,
         account: address,
         chain: qmsTestnet2Chain,
       })
