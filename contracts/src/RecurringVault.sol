@@ -14,6 +14,7 @@ contract RecurringVault is Ownable2Step, Pausable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint256 public constant MIN_INTERVAL_SECONDS = 60;
+    uint256 public constant MAX_INTERVAL_SECONDS = 365 days;
     uint16 public constant MAX_SLIPPAGE_BPS = 1000;
     uint16 public constant BPS_DENOMINATOR = 10_000;
     uint256 public constant DAY_SECONDS = 1 days;
@@ -102,6 +103,8 @@ contract RecurringVault is Ownable2Step, Pausable, ReentrancyGuard {
     error DcaExecutorNotAuthorized(uint256 planId, address caller);
     error MissingMinAmountOutHint(uint256 planId);
     error SlippageExceeded(uint256 amountOut, uint256 minAmountOut);
+    error InsufficientFunderBalance(address token, address funder, uint256 available, uint256 required);
+    error InsufficientFunderAllowance(address token, address funder, uint256 available, uint256 required);
 
     event TokenAllowlistUpdated(address indexed token, bool allowed);
     event KeeperAuthorizationUpdated(address indexed keeper, bool authorized);
@@ -183,9 +186,15 @@ contract RecurringVault is Ownable2Step, Pausable, ReentrancyGuard {
     {
         if (!allowlistedTokens[params.tokenIn]) revert TokenNotAllowlisted(params.tokenIn);
         if (params.amountPerRun == 0) revert InvalidAmount();
-        if (params.intervalSeconds < MIN_INTERVAL_SECONDS) revert InvalidInterval(params.intervalSeconds);
+        if (params.intervalSeconds < MIN_INTERVAL_SECONDS || params.intervalSeconds > MAX_INTERVAL_SECONDS) {
+            revert InvalidInterval(params.intervalSeconds);
+        }
         if (params.dailyCap != 0 && params.dailyCap < params.amountPerRun) {
             revert InvalidDailyCap(params.dailyCap, params.amountPerRun);
+        }
+
+        if (params.initialFunding > 0) {
+            _checkFunderBalanceAndAllowance(params.tokenIn, msg.sender, params.initialFunding);
         }
 
         uint256 firstRunAt = params.startAt > block.timestamp ? params.startAt : block.timestamp;
@@ -206,6 +215,9 @@ contract RecurringVault is Ownable2Step, Pausable, ReentrancyGuard {
                 revert InvalidSlippageBps(params.maxSlippageBps);
             }
 
+            if (params.recipient != address(0) && params.recipient != msg.sender) {
+                revert InvalidRecipient();
+            }
             recipient = msg.sender;
             tokenOut = params.tokenOut;
             slippageBps = params.maxSlippageBps;
@@ -256,7 +268,9 @@ contract RecurringVault is Ownable2Step, Pausable, ReentrancyGuard {
     function fundPlan(uint256 planId, uint256 amount) external nonReentrant whenNotPaused {
         Plan storage plan = _getOwnedPlan(planId);
         if (plan.status == PlanStatus.Cancelled) revert PlanAlreadyCancelled(planId);
+        if (!allowlistedTokens[plan.tokenIn]) revert TokenNotAllowlisted(plan.tokenIn);
         if (amount == 0) revert InvalidAmount();
+        _checkFunderBalanceAndAllowance(plan.tokenIn, msg.sender, amount);
 
         _fundPlan(planId, msg.sender, amount);
     }
@@ -317,6 +331,17 @@ contract RecurringVault is Ownable2Step, Pausable, ReentrancyGuard {
         Plan storage plan = _plans[planId];
         if (plan.owner == address(0)) revert PlanNotFound(planId);
         if (plan.status != PlanStatus.Active) revert PlanNotActive(planId, plan.status);
+        if (!allowlistedTokens[plan.tokenIn]) revert TokenNotAllowlisted(plan.tokenIn);
+        if (plan.actionType == ActionType.DcaSwap) {
+            if (msg.sender != plan.owner) {
+                if (!authorizedKeepers[msg.sender]) revert DcaExecutorNotAuthorized(planId, msg.sender);
+                if (minAmountOutHint == 0) revert MissingMinAmountOutHint(planId);
+            }
+            if (!allowlistedTokens[plan.tokenOut]) revert TokenNotAllowlisted(plan.tokenOut);
+            if (_planSwapPaths[planId].length == 3 && !allowlistedTokens[wqms]) {
+                revert TokenNotAllowlisted(wqms);
+            }
+        }
         if (plan.expiresAt != 0 && block.timestamp >= plan.expiresAt) {
             revert PlanExpired(planId, plan.expiresAt, block.timestamp);
         }
@@ -378,11 +403,35 @@ contract RecurringVault is Ownable2Step, Pausable, ReentrancyGuard {
         return _ownerPlanIds[owner_];
     }
 
+    function getOwnerPlanIdsPaginated(address owner_, uint256 offset, uint256 limit)
+        external
+        view
+        returns (uint256[] memory page)
+    {
+        uint256[] storage ids = _ownerPlanIds[owner_];
+        uint256 total = ids.length;
+        if (offset >= total || limit == 0) {
+            return new uint256[](0);
+        }
+        uint256 end = offset + limit;
+        if (end > total) end = total;
+        uint256 len = end - offset;
+        page = new uint256[](len);
+        for (uint256 i = 0; i < len; ++i) {
+            page[i] = ids[offset + i];
+        }
+    }
+
     function isPlanDue(uint256 planId) external view returns (bool) {
         if (paused()) return false;
         Plan storage plan = _plans[planId];
         if (plan.owner == address(0)) return false;
         if (plan.status != PlanStatus.Active) return false;
+        if (!allowlistedTokens[plan.tokenIn]) return false;
+        if (plan.actionType == ActionType.DcaSwap) {
+            if (!allowlistedTokens[plan.tokenOut]) return false;
+            if (_planSwapPaths[planId].length == 3 && !allowlistedTokens[wqms]) return false;
+        }
         if (plan.expiresAt != 0 && block.timestamp >= plan.expiresAt) return false;
         if (block.timestamp < plan.nextRunAt) return false;
         if (plan.maxRuns != 0 && plan.runsCompleted >= plan.maxRuns) return false;
@@ -403,27 +452,25 @@ contract RecurringVault is Ownable2Step, Pausable, ReentrancyGuard {
         uint256 minAmountOutHint
     ) internal returns (uint256 amountOut) {
         address[] memory path = _planSwapPaths[planId];
-        uint256[] memory quote = qwapRouter.getAmountsOut(amountIn, path);
-        uint256 expectedOut = quote[quote.length - 1];
-        uint256 onChainMinOut = (expectedOut * (BPS_DENOMINATOR - plan.maxSlippageBps)) / BPS_DENOMINATOR;
-        if (onChainMinOut == 0) revert ZeroMinAmountOut();
-
-        // The on-chain floor comes from the live spot quote, which any caller can move in the same
-        // block, and the caller chooses the hint. Only the plan owner or an authorized keeper may
-        // trigger a DCA run, and a keeper must supply a nonzero pre-trade hint.
-        if (msg.sender != plan.owner) {
-            if (!authorizedKeepers[msg.sender]) revert DcaExecutorNotAuthorized(planId, msg.sender);
-            if (minAmountOutHint == 0) revert MissingMinAmountOutHint(planId);
+        uint256 effectiveMinOut;
+        {
+            uint256[] memory quote = qwapRouter.getAmountsOut(amountIn, path);
+            uint256 onChainMinOut =
+                (quote[quote.length - 1] * (BPS_DENOMINATOR - plan.maxSlippageBps)) / BPS_DENOMINATOR;
+            if (onChainMinOut == 0) revert ZeroMinAmountOut();
+            effectiveMinOut = minAmountOutHint > onChainMinOut ? minAmountOutHint : onChainMinOut;
         }
-        uint256 effectiveMinOut = minAmountOutHint > onChainMinOut ? minAmountOutHint : onChainMinOut;
 
+        address owner_ = plan.owner;
         IERC20 tokenIn = IERC20(plan.tokenIn);
+        IERC20 tokenOut = IERC20(plan.tokenOut);
+        uint256 outBefore = tokenOut.balanceOf(owner_);
+
         tokenIn.forceApprove(address(qwapRouter), amountIn);
-        uint256[] memory amounts =
-            qwapRouter.swapExactTokensForTokens(amountIn, effectiveMinOut, path, plan.owner, block.timestamp);
+        qwapRouter.swapExactTokensForTokens(amountIn, effectiveMinOut, path, owner_, block.timestamp);
         tokenIn.forceApprove(address(qwapRouter), 0);
 
-        amountOut = amounts[amounts.length - 1];
+        amountOut = tokenOut.balanceOf(owner_) - outBefore;
         if (amountOut < effectiveMinOut) revert SlippageExceeded(amountOut, effectiveMinOut);
     }
 
@@ -450,6 +497,18 @@ contract RecurringVault is Ownable2Step, Pausable, ReentrancyGuard {
         plan = _plans[planId];
         if (plan.owner == address(0)) revert PlanNotFound(planId);
         if (plan.owner != msg.sender) revert NotPlanOwner(planId, msg.sender);
+    }
+
+    function _checkFunderBalanceAndAllowance(address token_, address funder, uint256 amount) internal view {
+        IERC20 token = IERC20(token_);
+        uint256 available = token.balanceOf(funder);
+        if (available < amount) {
+            revert InsufficientFunderBalance(token_, funder, available, amount);
+        }
+        uint256 allowed = token.allowance(funder, address(this));
+        if (allowed < amount) {
+            revert InsufficientFunderAllowance(token_, funder, allowed, amount);
+        }
     }
 
     function _fundPlan(uint256 planId, address funder, uint256 amount) internal {
