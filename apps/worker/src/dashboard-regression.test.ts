@@ -265,20 +265,23 @@ describe("regression: chunked Activity feed respects RPC 100-block limit", () =>
     assert.equal(events[0].timestamp, 188_185);
   });
 
-  it("chunk RPC errors are skipped without throwing", async () => {
+  it("chunk RPC errors surface instead of silently dropping events", async () => {
     const logs = [
       { block: 188_100n, logIndex: 0, planId: 4n },
       { block: 187_700n, logIndex: 0, planId: 2n },
     ];
-    const m = mockClient({ latest: 188_412n, logs, failRanges: (r) => r.toBlock >= 188_050n && r.fromBlock <= 188_120n });
+    let fail = true;
+    const m = mockClient({ latest: 188_412n, logs, failRanges: (r) => fail && r.toBlock >= 188_050n && r.fromBlock <= 188_120n });
+    await assert.rejects(fetchVaultEvents(m.client, VAULT), /ranges over 100 blocks/);
+    fail = false;
     const events = await fetchVaultEvents(m.client, VAULT);
-    assert.deepEqual(events.map((e) => e.blockNumber), [187_700n]);
+    assert.deepEqual(events.map((e) => e.blockNumber), [188_100n, 187_700n]);
 
     const all = mockClient({ latest: 188_412n, logs, failRanges: () => true });
-    assert.deepEqual(await fetchVaultEvents(all.client, VAULT), []);
+    await assert.rejects(fetchVaultEvents(all.client, VAULT), /ranges over 100 blocks/);
 
     const down = mockClient({ latest: 0n, failBlockNumber: true });
-    assert.deepEqual(await fetchVaultEvents(down.client, VAULT), []);
+    await assert.rejects(fetchVaultEvents(down.client, VAULT), /rpc down/);
   });
 
   it("stops scanning older chunks once enough recent events are collected and caps at 40", async () => {
