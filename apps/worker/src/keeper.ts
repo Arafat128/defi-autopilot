@@ -19,6 +19,7 @@ import {
   type OnChainPlan,
 } from "@qms/core";
 import type { WorkerConfig } from "./config.js";
+import { bufferedExecuteGas, EXECUTE_GAS_CAP, isLikelyOutOfGas, retryExecuteGas } from "./gas.js";
 import { FailureTracker, formatErrorMessage, processPlan } from "./logic.js";
 
 const MAX_RECENT_RUNS = 50;
@@ -198,15 +199,37 @@ export class RecurringKeeper {
               if (!this.walletClient || !this.account) {
                 throw new Error("Keeper wallet not configured");
               }
-              const hash = await this.walletClient.writeContract({
+              const walletClient = this.walletClient;
+              const account = this.account;
+              const request = {
                 address: vaultAddress,
                 abi: RECURRING_VAULT_ABI,
-                functionName: "execute",
-                args: [id, minAmountOutHint],
-                account: this.account,
-                chain: qmsTestnet2Chain,
-              });
-              const receipt = await this.publicClient.waitForTransactionReceipt({ hash });
+                functionName: "execute" as const,
+                args: [id, minAmountOutHint] as const,
+                account,
+              };
+              const estimate = await this.publicClient.estimateContractGas(request);
+              let gas = bufferedExecuteGas(estimate);
+              let hash = await walletClient.writeContract({ ...request, chain: qmsTestnet2Chain, gas });
+              let receipt = await this.publicClient.waitForTransactionReceipt({ hash });
+              // Retry once only after a mined out-of-gas receipt. A timeout is not retried here.
+              if (isLikelyOutOfGas(receipt, gas) && gas < EXECUTE_GAS_CAP) {
+                const due = await this.publicClient.readContract({
+                  address: vaultAddress,
+                  abi: RECURRING_VAULT_ABI,
+                  functionName: "isPlanDue",
+                  args: [id],
+                });
+                if (!due) throw new Error(`execute ran out of gas and plan is no longer due: ${hash}`);
+                await this.publicClient.simulateContract(request);
+                const fresh = await this.publicClient.estimateContractGas(request);
+                const doubled = retryExecuteGas(gas);
+                const freshBuffered = bufferedExecuteGas(fresh);
+                gas = doubled > freshBuffered ? doubled : freshBuffered;
+                console.warn(`[keeper] plan=#${id} likely out of gas tx=${hash}; retrying once with gas=${gas}`);
+                hash = await walletClient.writeContract({ ...request, chain: qmsTestnet2Chain, gas });
+                receipt = await this.publicClient.waitForTransactionReceipt({ hash });
+              }
               if (receipt.status !== "success") {
                 throw new Error(`execute transaction reverted on-chain: ${hash}`);
               }
